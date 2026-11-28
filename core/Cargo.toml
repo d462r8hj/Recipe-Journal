@@ -1,0 +1,22 @@
+[package]
+name = "rezeptbuch-core"
+version = "0.2.0"
+edition = "2021"
+description = "Platform-independent core of Rezeptbuch (files, sync, import, shopping, meal plan, timers)"
+
+[lib]
+name = "rezeptbuch_core"
+# rlib for Rust front ends (GTK 4, egui), staticlib for SwiftUI (macOS),
+# cdylib for WinUI 3 / C# (P/Invoke rezeptbuch_core.dll).
+crate-type = ["rlib", "staticlib", "cdylib"]
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+flate2 = "1"
+zip = { version = "2", default-features = false, features = ["deflate"] }
+base64 = "0.22"
+sha2 = "0.10"
+uuid = { version = "1", features = ["v4"] }
+chrono = "0.4"
+rusqlite = { version = "0.37", features = ["bundled"] }
