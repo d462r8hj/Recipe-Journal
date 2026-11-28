@@ -1,0 +1,108 @@
+# Xcode project for iPhone and iPad (generate with: xcodegen generate --spec apple/iOS/project.yml)
+# The SwiftUI code in ../Sources/Rezeptbuch is shared with the Mac app (built by cargo via ../Package.swift).
+name: RecipeJournal
+options:
+  bundleIdPrefix: app.recipejournal
+  deploymentTarget:
+    iOS: "26.0"
+  developmentLanguage: en
+  createIntermediateGroups: true
+settings:
+  base:
+    MARKETING_VERSION: "0.4.0"
+    CURRENT_PROJECT_VERSION: "4"
+    SWIFT_VERSION: "5.0"
+    DEVELOPMENT_TEAM: ""            # set your team for running on a device
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    SWIFT_EMIT_LOC_STRINGS: YES
+    "EXCLUDED_ARCHS[sdk=iphonesimulator*]": x86_64   # the Rust core is built for Apple-silicon simulators
+targets:
+  RecipeJournal:
+    type: application
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: ../Sources/Rezeptbuch
+        excludes:
+          - "**/.DS_Store"
+      - path: App
+    dependencies:
+      - framework: ../../target/RezeptbuchCore.xcframework
+        embed: false
+      - target: RecipeJournalTimerWidget
+        embed: true
+        codeSign: true
+    preBuildScripts:
+      - name: Build Rust core
+        script: |
+          if [ ! -d "${SRCROOT}/../../target/RezeptbuchCore.xcframework" ] || [ "${REZEPTBUCH_REBUILD_CORE:-0}" = "1" ]; then
+            "${SRCROOT}/build-core.sh"
+          fi
+        basedOnDependencyAnalysis: false
+    info:
+      path: App/Info.plist
+      properties:
+        CFBundleDisplayName: Recipe-Journal
+        CFBundleDevelopmentRegion: en
+        CFBundleLocalizations: [en, de]
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        NSSupportsLiveActivities: true
+        NSCameraUsageDescription: "The camera scans recipe pages and shopping lists and takes recipe photos."
+        LSSupportsOpeningDocumentsInPlace: false
+        CFBundleDocumentTypes:
+          - CFBundleTypeName: Recipe archive
+            LSHandlerRank: Alternate
+            LSItemContentTypes: [app.recipejournal.paprikarecipes, app.recipejournal.paprikarecipe, app.recipejournal.cooklang, public.json]
+        UTImportedTypeDeclarations:
+          - UTTypeIdentifier: app.recipejournal.paprikarecipes
+            UTTypeDescription: Paprika recipe archive
+            UTTypeConformsTo: [public.data, public.archive]
+            UTTypeTagSpecification: { public.filename-extension: [paprikarecipes] }
+          - UTTypeIdentifier: app.recipejournal.paprikarecipe
+            UTTypeDescription: Paprika recipe
+            UTTypeConformsTo: [public.data]
+            UTTypeTagSpecification: { public.filename-extension: [paprikarecipe] }
+          - UTTypeIdentifier: app.recipejournal.cooklang
+            UTTypeDescription: Cooklang recipe
+            UTTypeConformsTo: [public.plain-text]
+            UTTypeTagSpecification: { public.filename-extension: [cook] }
+    settings:
+      base:
+        PRODUCT_NAME: Recipe-Journal
+        PRODUCT_MODULE_NAME: RecipeJournal
+        PRODUCT_BUNDLE_IDENTIFIER: app.recipejournal.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        SUPPORTS_MACCATALYST: NO
+        OTHER_LDFLAGS: ["-framework", "Security"]
+        INFOPLIST_KEY_CFBundleDisplayName: Recipe-Journal
+  RecipeJournalTimerWidget:
+    type: app-extension
+    platform: iOS
+    deploymentTarget: "26.0"
+    sources:
+      - path: TimerWidget
+      - path: ../Sources/Rezeptbuch/LiveActivity
+    info:
+      path: TimerWidget/Info.plist
+      properties:
+        CFBundleDisplayName: Recipe-Journal Timer
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    settings:
+      base:
+        PRODUCT_NAME: RecipeJournalTimerWidget
+        PRODUCT_BUNDLE_IDENTIFIER: app.recipejournal.ios.timerwidget
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SKIP_INSTALL: YES
+schemes:
+  RecipeJournal:
+    build:
+      targets:
+        RecipeJournal: all
+    run:
+      config: Debug
