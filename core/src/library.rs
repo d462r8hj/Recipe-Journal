@@ -47,6 +47,8 @@ pub struct Library {
     pub format: StoreFormat,
     /// iCloud files that exist but are not downloaded to this device yet.
     pub pending_cloud: usize,
+    /// Those placeholder files, so a front end can ask the system to download them.
+    pub pending_paths: Vec<PathBuf>,
     pub errors: Vec<String>,
     signature: Vec<(String, u64, SystemTime)>,
     pub last_sync: SystemTime,
@@ -253,6 +255,7 @@ impl Library {
             entries: recipes.into_iter().map(Entry::memory).collect(),
             format: StoreFormat::Schema,
             pending_cloud: 0,
+            pending_paths: Vec::new(),
             errors: Vec::new(),
             signature: Vec::new(),
             last_sync: SystemTime::now(),
@@ -267,6 +270,7 @@ impl Library {
             entries: Vec::new(),
             format: StoreFormat::Schema,
             pending_cloud: 0,
+            pending_paths: Vec::new(),
             errors: Vec::new(),
             signature: Vec::new(),
             last_sync: SystemTime::now(),
@@ -331,6 +335,7 @@ impl Library {
                 .spawn();
         }
         self.pending_cloud = pending.len();
+        self.pending_paths = pending.clone();
         self.entries = entries;
         self.errors = errors;
         self.signature = folder_signature(&dir);

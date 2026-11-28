@@ -10,6 +10,7 @@ pub mod formats;
 pub mod importer;
 pub mod library;
 pub mod recipe;
+pub mod scan;
 pub mod text;
 #[cfg(test)]
 mod tests;
@@ -109,6 +110,7 @@ fn status(st: Option<&State>) -> Value {
         o.insert("folder".into(), json!(name));
         o.insert("count".into(), json!(st.lib.entries.len()));
         o.insert("pending_cloud".into(), json!(st.lib.pending_cloud));
+        o.insert("pending_paths".into(), json!(st.lib.pending_paths));
         o.insert("errors".into(), json!(st.lib.errors));
         o.insert("last_sync".into(), json!(synced));
         o.insert("format".into(), json!(st.lib.format.id()));
@@ -221,6 +223,8 @@ fn handle(req: &Value) -> Result<Value, String> {
             let n = req.get("count").and_then(|v| v.as_u64()).unwrap_or(1) as usize;
             return Ok(json!(formats::ExportFormat::parse(s(req, "format")).ext(n)));
         }
+        "parse_text" => return Ok(json!(scan::recipe_from_text(s(req, "text")))),
+        "list_items" => return Ok(json!(scan::list_items(s(req, "text")))),
         "aisle" => return Ok(json!(text::aisle_for(s(req, "name")))),
         "aisles" => return Ok(json!(text::AISLES)),
         "parse_web" => {
