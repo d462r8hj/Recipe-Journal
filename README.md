@@ -17,3 +17,7 @@ cargo test -p rezeptbuch-core
 ```
 
 Voraussetzungen macOS: Rust, Xcode 26 oder neuer (macOS 26+). Windows/Linux: siehe [PORTING.md](PORTING.md).
+
+## Lizenz
+
+MIT – siehe [LICENSE](LICENSE).
