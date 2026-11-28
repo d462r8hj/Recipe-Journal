@@ -1,21 +1,27 @@
-# Recipe-Journal (Rezeptbuch)
+# Recipe-Journal
 
-Rezeptmanager für Mac, iPad und iPhone – native SwiftUI-Oberfläche mit Liquid Glass auf
-einem plattformunabhängigen Rust-Kern. Deutsch und Englisch (deutscher Name: „Rezeptbuch“).
+A recipe manager for Mac, iPad and iPhone – a native SwiftUI interface with Liquid Glass on top of a
+platform-independent Rust core. Available in English and German (German name: “Rezeptbuch”).
 
-- Rezepte in offenen Formaten (schema.org JSON im Nextcloud-Kochbuch-Layout, Markdown, Cooklang)
-- Import von Paprika-Dateien (`.paprikarecipes`, `.paprikarecipe`), JSON, HTML, SQLite-Datenbanken – auch ganze Ordner
-- Speicherort frei wählbar: iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, Netzlaufwerk, Git
-- Einkaufslisten, Vorratskammer, Speiseplaner, Menüs, Kochmodus mit Timern, Browser mit Rezeptübernahme
-- iPhone/iPad: Timer als Live Activity (Sperrbildschirm, Dynamic Island) mit Mitteilung beim Ablauf,
-  Rezepte und Einkaufslisten mit der Kamera scannen (Texterkennung auf dem Gerät), Text aus der Zwischenablage
-- Synchronisation über iCloud Drive: auf allen Geräten denselben Ordner wählen
+- Recipes stored in open formats (schema.org JSON in the Nextcloud Cookbook layout, Markdown, Cooklang)
+- Import of Paprika files (`.paprikarecipes`, `.paprikarecipe`), JSON, HTML pages and SQLite databases – including whole folders
+- Store your cookbook wherever you like: iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, a network drive or Git
+- Shopping lists, pantry, meal planner, menus, cooking mode with timers, built-in browser with recipe import
+- iPhone/iPad: timers as Live Activities (Lock Screen, Dynamic Island) with a notification when they finish,
+  scan recipes and shopping lists with the camera (on-device text recognition), extract recipes from copied text
+- Sync via iCloud Drive: choose the same folder on every device
 
-## Bauen
+## Download
+
+Early alpha builds (macOS DMG, iOS IPA) are attached to the
+[GitHub releases](https://github.com/d462r8hj/Recipe-Journal/releases). See [CHANGELOG.md](CHANGELOG.md)
+for what's included and the known limitations (the Mac app is not notarized, the IPA is unsigned).
+
+## Building
 
 ```sh
-cargo build            # baut Kern + macOS-App (target/Recipe-Journal.app)
-cargo run              # startet die App
+cargo build            # builds the core and the macOS app (target/Recipe-Journal.app)
+cargo run              # starts the app
 cargo test -p rezeptbuch-core
 ```
 
@@ -23,13 +29,21 @@ iPhone/iPad:
 
 ```sh
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
-apple/iOS/build-core.sh                                   # Kern als XCFramework
-xcodegen generate --spec apple/iOS/project.yml            # optional, Projekt liegt bei
-open apple/iOS/RecipeJournal.xcodeproj                    # Team eintragen, auf Gerät starten
+apple/iOS/build-core.sh                                   # core as an XCFramework
+xcodegen generate --spec apple/iOS/project.yml            # optional, the project is checked in
+open apple/iOS/RecipeJournal.xcodeproj                    # set your team, run on a device
 ```
 
-Voraussetzungen: Rust, Xcode 26 oder neuer (macOS/iOS 26+). Windows/Linux: siehe [PORTING.md](PORTING.md).
+Release files:
 
-## Lizenz
+```sh
+scripts/make-release.sh 0.4.0-alpha.1      # DMG + IPA + checksums in target/release-files/
+scripts/publish-release.sh 0.4.0-alpha.1   # GitHub pre-release with those files (needs gh with write access)
+```
 
-MIT – siehe [LICENSE](LICENSE).
+Requirements: Rust, Xcode 26 or newer (macOS/iOS 26+). Windows/Linux: see [PORTING.md](PORTING.md)
+and [BACKLOG.md](BACKLOG.md).
+
+## License
+
+MIT – see [LICENSE](LICENSE).

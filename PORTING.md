@@ -1,68 +1,72 @@
-# Rezeptbuch – Aufbau und Portierung
+# Recipe-Journal – architecture and porting
 
 ```
-core/      Rust-Kern (alle Logik, plattformunabhängig, getestet: cargo test -p rezeptbuch-core)
-  include/rezeptbuch.h   C-Schnittstelle: rb_call(json) -> json, rb_free
-apple/     Native Apple-Apps, gemeinsamer SwiftUI-Code (Liquid Glass) für macOS, iPadOS und iOS
-  Sources/Rezeptbuch/   geteilte Oberfläche (+ Localizable.xcstrings, de/en)
-  Package.swift         macOS-App – wird von `cargo build` mitgebaut
-  iOS/                  Xcode-Projekt (project.yml), Live-Activity-Widget, build-core.sh
-src/       Starter `rezeptbuch` (macOS: startet die SwiftUI-App; sonst: Übergangsfenster)
-src/classic/  Übergangsfenster (egui) für Windows/Linux, bis die nativen Oberflächen fertig sind
+core/      Rust core (all logic, platform-independent, tested: cargo test -p rezeptbuch-core)
+  include/rezeptbuch.h   C interface: rb_call(json) -> json, rb_free
+apple/     Native Apple apps, shared SwiftUI code (Liquid Glass) for macOS, iPadOS and iOS
+  Sources/Rezeptbuch/   shared interface (+ Localizable.xcstrings, de/en)
+  Package.swift         macOS app – built by `cargo build`
+  iOS/                  Xcode project (project.yml), Live Activity widget, build-core.sh
+src/       Launcher `rezeptbuch` (macOS: starts the SwiftUI app; elsewhere: interim window)
+src/classic/  Interim window (egui) for Windows/Linux until the native interfaces exist
+scripts/   make-release.sh (DMG + IPA), publish-release.sh (GitHub pre-release)
 ```
 
-## Dateiformate
-`.paprikarecipes` ist kein offener Standard: ein ZIP mit gzip-komprimiertem JSON je Rezept, von der
-Paprika-App definiert und nicht öffentlich dokumentiert. Deshalb speichert Rezeptbuch offen:
+## File formats
+`.paprikarecipes` is not an open standard: it is a ZIP of gzip-compressed JSON per recipe, defined by the
+Paprika app and not publicly documented. That's why Recipe-Journal stores recipes openly:
 
-| Zweck | Format |
+| Purpose | Format |
 |---|---|
-| Speichern (Standard) | schema.org-Recipe-JSON, ein Ordner je Rezept: `Name/recipe.json` + `full.jpg` (Nextcloud-Kochbuch-Layout; Mealie, Tandoor, KitchenOwl lesen es) |
-| Speichern (Alternative) | Markdown mit YAML-Front-Matter `Name.md` + `Name.jpg`, oder Paprika `.paprikarecipe` |
-| Teilen/Export | schema.org JSON, Nextcloud-Kochbuch-ZIP, Markdown, Cooklang `.cook`, Paprika `.paprikarecipes` |
-| Import | alle obigen + Paprika-Archive/-Dateien, HTML mit schema.org, SQLite-Datenbanken |
+| Storage (default) | schema.org Recipe JSON, one folder per recipe: `Name/recipe.json` + `full.jpg` (Nextcloud Cookbook layout; Mealie, Tandoor, KitchenOwl read it) |
+| Storage (alternatives) | Markdown with YAML front matter `Name.md` + `Name.jpg`, or Paprika `.paprikarecipe` |
+| Sharing/export | schema.org JSON, Nextcloud Cookbook ZIP, Markdown, Cooklang `.cook`, Paprika `.paprikarecipes` |
+| Import | all of the above + Paprika archives/files, HTML with schema.org data, SQLite databases |
 
-Persönliche Angaben ohne schema.org-Feld (Bewertung, Favorit, Notizen …) stehen unter `"x-rezeptbuch"`;
-andere Apps ignorieren sie. Das Format wählt man je Kochbuch (Einstellungen › Speicherort);
-„Jetzt alle umwandeln“ schreibt vorhandene Rezepte um. Gelesen werden immer alle Formate.
+Personal data that schema.org has no field for (rating, favorite, notes …) is stored under `"x-rezeptbuch"`;
+other apps ignore it. The format is chosen per cookbook (Settings › Storage); “Convert All Now” rewrites
+existing recipes. All formats are always read.
 
-## Was der Kern kann (für jede Oberfläche gleich)
-Kochbücher = Ordner (iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, Netzlaufwerk, Git), Rezepte
-in offenen Formaten (siehe oben), Erkennen von Änderungen anderer Geräte (`poll`), Papierkorb,
-Massenimport (Dateien, Ordner, `.paprikarecipes`, JSON, HTML mit schema.org, SQLite-Datenbanken),
-Export, Einkaufslisten mit Gängen, Vorratskammer, Speiseplan, Menüs, angeheftete Rezepte,
-Mengen skalieren, Timer aus dem Zubereitungstext erkennen, Webrezepte übernehmen (`parse_web`).
-Alle Befehle stehen in `core/include/rezeptbuch.h`.
+## What the core does (the same for every interface)
+Cookbooks are folders (iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, network drive, Git); recipes
+in open formats (see above); detecting changes from other devices (`poll`); trash; bulk import (files,
+folders, `.paprikarecipes`, JSON, HTML with schema.org, SQLite databases); export; shopping lists grouped by
+aisle; pantry; meal plan; menus; pinned recipes; scaling amounts; detecting timers in directions; importing
+web recipes (`parse_web`); turning scanned or copied text into a recipe (`parse_text`).
+All commands are listed in `core/include/rezeptbuch.h`.
 
-## iPhone und iPad
-- **Layout:** iPad und Mac dreispaltig (NavigationSplitView); iPhone wie das Original mit ausklappbarem
-  Hauptmenü (☰), Titel-Knopf für Filter, Suchfeld unten; Listen klappen per `preferredCompactColumn` zusammen.
-- **iCloud:** Kein eigener Container nötig – auf iPhone/iPad wählt man im System-Ordnerauswahl denselben
-  iCloud-Drive-Ordner wie am Mac. Der Zugriff wird als Lesezeichen (Security-Scoped Bookmark) gemerkt;
-  noch nicht geladene iCloud-Dateien werden mit `startDownloadingUbiquitousItem` nachgeholt. Funktioniert
-  genauso mit Nextcloud, Dropbox u. a. über die Dateien-App.
-- **Timer:** ActivityKit-Live-Activity (Sperrbildschirm, Dynamic Island, StandBy) plus zeitkritische Mitteilung.
-- **Scannen:** VisionKit-Dokumentkamera bzw. Fotos → Vision-Texterkennung (de/en) → `parse_text` im Kern.
-- **Sprachen:** String Catalog (Quelle Deutsch, Englisch übersetzt); App-Name englisch „Recipe-Journal“,
-  deutsch „Rezeptbuch“ (InfoPlist.xcstrings). Für weitere Sprachen den Katalog in Xcode erweitern.
+## iPhone and iPad
+- **Layout:** three columns on iPad and Mac (NavigationSplitView); on iPhone like the original with a
+  slide-out main menu (☰), a title button for filters and the search field at the bottom; lists collapse
+  via `preferredCompactColumn`.
+- **iCloud:** no app-specific container needed – on iPhone/iPad you pick the same iCloud Drive folder as on
+  the Mac in the system folder picker. Access is remembered as a security-scoped bookmark; iCloud files that
+  are not downloaded yet are fetched with `startDownloadingUbiquitousItem`. Works the same way with
+  Nextcloud, Dropbox etc. through the Files app.
+- **Timers:** ActivityKit Live Activity (Lock Screen, Dynamic Island, StandBy) plus a time-sensitive notification.
+- **Scanning:** VisionKit document camera or photos → Vision text recognition (de/en) → `parse_text` in the core.
+- **Languages:** String Catalog (source German, English translated); app name “Recipe-Journal” in English,
+  “Rezeptbuch” in German (InfoPlist.xcstrings). Extend the catalog in Xcode for more languages.
 
 ## Windows: WinUI 3 (C#, Windows App SDK)
-1. `cargo build -p rezeptbuch-core --release` → `rezeptbuch_core.dll` (crate-type `cdylib` ist gesetzt).
-2. Neues WinUI-3-Projekt „Rezeptbuch.Windows“, DLL als Content kopieren.
-3. Bindung:
+See [BACKLOG.md](BACKLOG.md) for the open decision (extend egui vs. WinUI 3).
+1. `cargo build -p rezeptbuch-core --release` → `rezeptbuch_core.dll` (crate-type `cdylib` is set).
+2. New WinUI 3 project “RecipeJournal.Windows”, copy the DLL as content.
+3. Binding:
    ```csharp
    [DllImport("rezeptbuch_core", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr rb_call(byte[] utf8Json);
    [DllImport("rezeptbuch_core", CallingConvention = CallingConvention.Cdecl)] static extern void rb_free(IntPtr s);
-   // JSON mit System.Text.Json; Antwort: Marshal.PtrToStringUTF8(ptr), danach rb_free(ptr)
+   // JSON via System.Text.Json; answer: Marshal.PtrToStringUTF8(ptr), then rb_free(ptr)
    ```
-4. Oberfläche wie macOS: `NavigationView` (links Hauptmenü) + `ListView` (Filter) + Inhalt;
-   Mica/Acrylic als Material, `CommandBar` für die Werkzeugleiste. Standardordner: OneDrive.
-5. Die Modelle in `apple/Sources/Rezeptbuch/Core.swift` zeigen die JSON-Felder.
+4. Interface like macOS: `NavigationView` (main menu on the left) + `ListView` (filters) + content;
+   Mica/Acrylic as material, `CommandBar` for the toolbar. Default folder: OneDrive.
+5. The models in `apple/Sources/Rezeptbuch/Core.swift` show the JSON fields.
 
 ## Linux: GTK 4 + libadwaita (Rust)
-1. Neues Crate `linux/` mit `gtk4`, `libadwaita`, `rezeptbuch-core` (direkt als Rust-Abhängigkeit,
+See [BACKLOG.md](BACKLOG.md) – note the license question (LGPL) for GTK/libadwaita.
+1. New crate `linux/` with `gtk4`, `libadwaita`, `rezeptbuch-core` (directly as a Rust dependency,
    `rezeptbuch_core::call(json)`).
-2. `adw::NavigationSplitView` / `adw::OverlaySplitView` für die drei Spalten, `adw::HeaderBar`.
-3. Im Starter `src/main.rs` unter `cfg(target_os = "linux")` statt des Übergangsfensters starten.
+2. `adw::NavigationSplitView` / `adw::OverlaySplitView` for the three columns, `adw::HeaderBar`.
+3. Start it from the launcher `src/main.rs` under `cfg(target_os = "linux")` instead of the interim window.
 
-Bis dahin öffnet `cargo run` unter Windows/Linux das Übergangsfenster mit demselben Dateiformat.
+Until then, `cargo run` on Windows/Linux opens the interim window with the same file format.

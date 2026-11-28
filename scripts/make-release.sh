@@ -7,7 +7,7 @@
 # Without an Apple developer team the Mac app is only ad-hoc signed (not notarized)
 # and the IPA is unsigned – fine for an early alpha, see CHANGELOG.md.
 set -euo pipefail
-VERSION="${1:?Version angeben, z. B. 0.4.0-alpha.1}"
+VERSION="${1:?give a version, e.g. 0.4.0-alpha.1}"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$APP_DIR/target/release-files"
 mkdir -p "$OUT"
@@ -18,7 +18,7 @@ cargo build --release
 MAC_APP="$APP_DIR/target/Recipe-Journal.app"
 STAGE="$(mktemp -d)"
 cp -R "$MAC_APP" "$STAGE/"
-ln -s /Applications "$STAGE/Programme – Applications"
+ln -s /Applications "$STAGE/Applications"
 DMG="$OUT/Recipe-Journal-$VERSION-macOS.dmg"
 rm -f "$DMG"
 hdiutil create -volname "Recipe-Journal $VERSION" -srcfolder "$STAGE" -ov -format UDZO "$DMG" >/dev/null
@@ -42,4 +42,4 @@ rm -rf "$PAYLOAD"
 echo "   $IPA"
 
 (cd "$OUT" && shasum -a 256 "Recipe-Journal-$VERSION-"* > "SHA256SUMS-$VERSION.txt")
-echo "== fertig: $OUT"
+echo "== done: $OUT"

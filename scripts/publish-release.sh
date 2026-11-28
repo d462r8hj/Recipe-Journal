@@ -4,7 +4,7 @@
 # (e.g. `gh auth login` as d462r8hj, then `gh auth switch`).
 # usage: scripts/publish-release.sh 0.4.0-alpha.1
 set -euo pipefail
-VERSION="${1:?Version angeben, z. B. 0.4.0-alpha.1}"
+VERSION="${1:?give a version, e.g. 0.4.0-alpha.1}"
 REPO="d462r8hj/Recipe-Journal"
 APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 FILES="$APP_DIR/target/release-files"

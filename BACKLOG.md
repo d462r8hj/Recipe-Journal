@@ -1,63 +1,63 @@
-# Backlog – Recipe-Journal (Rezeptbuch)
+# Backlog – Recipe-Journal
 
-Stand: 28.11.2026 · aktuelle Version: 0.4.0-alpha.1 (macOS, iPadOS, iOS)
+As of: 28 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS)
 
-## Offen
+## Open
 
-### P1 · Windows-Build
-- **Anforderung:** Recipe-Journal läuft unter Windows mit einer Windows-typischen Oberfläche (Ziel: WinUI 3)
-  auf dem bestehenden Rust-Kern (`core/`, C-Schnittstelle `rb_call`).
-- **Heute:** Unter Windows startet nur das egui-Übergangsfenster (`src/classic/`), das deutlich weniger kann
-  als die SwiftUI-App.
-- **Fertig, wenn:** Installierbares Paket (MSIX oder Installer) im Release; Rezepte, Import/Export, Einkaufsliste,
-  Speiseplan, Timer, synchronisierte Ordner (OneDrive, iCloud für Windows, Nextcloud) funktionieren;
-  Deutsch/Englisch; Tastatur, Screenreader, Hoch-DPI, helles/dunkles Design geprüft.
-- **Entscheidung offen:** egui ausbauen vs. WinUI 3 (`windows-reactor` in Rust oder C#) – siehe Analyse unten.
+### P1 · Windows build
+- **Requirement:** Recipe-Journal runs on Windows with a Windows-style interface (target: WinUI 3)
+  on top of the existing Rust core (`core/`, C interface `rb_call`).
+- **Today:** On Windows only the egui interim window (`src/classic/`) starts, which can do much less than
+  the SwiftUI app.
+- **Done when:** an installable package (MSIX or installer) is part of the release; recipes, import/export,
+  shopping list, meal planner, timers and synced folders (OneDrive, iCloud for Windows, Nextcloud) work;
+  English/German; keyboard, screen reader, high DPI and light/dark mode are tested.
+- **Open decision:** extend egui vs. WinUI 3 (`windows-reactor` in Rust or C#) – see the analysis below.
 
-### P1 · Linux-Build
-- **Anforderung:** Recipe-Journal läuft unter Linux (GNOME und KDE) auf demselben Rust-Kern.
-- **Heute:** egui-Übergangsfenster; kein Paket.
-- **Fertig, wenn:** Paket (Flatpak oder AppImage) im Release; gleiche Funktionen wie unter Windows;
-  Dateizuordnung für `.paprikarecipes`, `.cook`, `.json`; Timer-Mitteilungen über den Desktop.
-- **Entscheidung offen:** egui ausbauen vs. GTK 4/libadwaita vs. Kirigami – Lizenzfrage beachten (siehe unten).
+### P1 · Linux build
+- **Requirement:** Recipe-Journal runs on Linux (GNOME and KDE) on the same Rust core.
+- **Today:** egui interim window; no package.
+- **Done when:** a package (Flatpak or AppImage) is part of the release; same features as on Windows;
+  file associations for `.paprikarecipes`, `.cook`, `.json`; timer notifications through the desktop.
+- **Open decision:** extend egui vs. GTK 4/libadwaita vs. Kirigami – mind the license question (see below).
 
-### P2 · Weitere Punkte
-- Speiseplaner mit Tag/Woche/Monat wie im Original.
-- Mac-Rezeptansicht: Zutatenspalte links wie im Original.
-- iOS-Release über TestFlight (Apple-Entwicklerkonto, Signierung, Notarisierung der Mac-DMG).
-- Webimport ohne eingebauten Browser („URL einfügen und importieren“) für Windows/Linux.
+### P2 · Further items
+- Meal planner with day/week/month views like the original.
+- Mac recipe page: ingredient column on the left like the original.
+- iOS release via TestFlight (Apple developer account, signing; notarization of the Mac DMG).
+- Web import without a built-in browser (“paste URL and import”) for Windows/Linux.
 
 ---
 
-## Analyse und Empfehlung zu Windows und Linux
+## Analysis and recommendation for Windows and Linux
 
-**Meine Empfehlung: Baue deine vorhandene egui-Oberfläche für Windows und Linux aus.** Craft Anything nutzt selbst [egui und eframe](https://github.com/storytold/craft-anything), und du pflegst so für beide Systeme nur eine Oberfläche in Rust. macOS, iPadOS und iOS bleiben bei SwiftUI.
+**My recommendation: extend your existing egui interface for Windows and Linux.** Craft Anything itself uses [egui and eframe](https://github.com/storytold/craft-anything), and this way you maintain only one interface in Rust for both systems. macOS, iPadOS and iOS stay with SwiftUI.
 
-| Weg | Nähe zu Craft | Wirkt nativ | Hauptnachteil |
+| Approach | Closeness to Craft | Feels native | Main drawback |
 |---|---|---|---|
-| **egui** | hoch | wenig | eigener Look auf jedem System |
-| **WinUI 3 mit `windows-reactor`** | teilweise, Rust | ja, unter Windows | noch jung |
-| **WinUI 3 mit C#** | gering | ja, unter Windows | zweite Sprache, Anbindung an den Kern |
-| **GTK 4 + libadwaita** | gering wegen Lizenz | ja, vor allem unter GNOME | unter KDE ein Fremdkörper |
-| **Kirigami + `cxx-qt`** | gering | ja, unter KDE | QML, C++/Qt-Werkzeuge, Lizenz |
+| **egui** | high | little | its own look on every system |
+| **WinUI 3 with `windows-reactor`** | partial, Rust | yes, on Windows | still young |
+| **WinUI 3 with C#** | low | yes, on Windows | second language, binding to the core |
+| **GTK 4 + libadwaita** | low because of the license | yes, especially on GNOME | looks out of place on KDE |
+| **Kirigami + `cxx-qt`** | low | yes, on KDE | QML, C++/Qt tooling, license |
 
-### Craft-Standard
-Ihre [Regeln](https://github.com/storytold/craft-contrib/tree/main/standards) verlangen für native Apps reines Rust, ohne Webview-Hülle. Außerdem verbieten die Clean-Room-Regeln, **GPL-, LGPL- oder AGPL-Code zu linken**. GTK, libadwaita, Kirigami und Qt (in der freien Variante) bringen LGPL-Code mit, auch wenn die Rust-Anbindung freier lizenziert sein kann. Die LGPL verbietet dir die Veröffentlichung nicht, es geht um die strengere Regel von ArtCraft. Deren README nennt allerdings `libgtk-3-dev` als Linux-Bauvoraussetzung. Wofür, habe ich nicht geprüft.
+### Craft standard
+Their [rules](https://github.com/storytold/craft-contrib/tree/main/standards) require pure Rust for native apps, without a webview wrapper. In addition, the clean-room rules forbid **linking GPL, LGPL or AGPL code**. GTK, libadwaita, Kirigami and Qt (in the free edition) bring LGPL code with them, even if the Rust binding may be licensed more freely. The LGPL does not forbid you from publishing; this is about ArtCraft's stricter rule. Their README does, however, list `libgtk-3-dev` as a Linux build requirement. What for, I have not checked.
 
-### Native Alternativen
-- **Windows:** Für einen nativen Look in Rust würde ich [`windows-reactor`](https://docs.rs/windows-reactor/latest/windows_reactor/) mit einem kleinen Prototyp testen. Es ist deklarativ und baut auf WinUI 3 auf. Die gefundene Dokumentation bezeichnete es als Vorschau, APIs können sich also ändern. C# ist vermutlich der erprobtere Weg und steht bisher in deiner `PORTING.md`.
-- **KDE:** KDE dokumentiert für Rust den Weg [Kirigami mit `cxx-qt`](https://develop.kde.org/docs/getting-started/rust/). Die Logik bleibt in Rust, die Oberfläche schreibst du in QML.
-- **GNOME:** Hier passen `gtk4-rs` und libadwaita, optional mit Relm4. Das ist bisher dein Plan für Linux.
+### Native alternatives
+- **Windows:** For a native look in Rust I would test [`windows-reactor`](https://docs.rs/windows-reactor/latest/windows_reactor/) with a small prototype. It is declarative and builds on WinUI 3. The documentation I found described it as a preview, so APIs may change. C# is probably the more proven path and is what your `PORTING.md` describes so far.
+- **KDE:** For Rust, KDE documents the path [Kirigami with `cxx-qt`](https://develop.kde.org/docs/getting-started/rust/). The logic stays in Rust; you write the interface in QML.
+- **GNOME:** `gtk4-rs` and libadwaita fit here, optionally with Relm4. That has been your plan for Linux so far.
 
-Native Oberflächen für Windows, GNOME **und** KDE wären zusammen mit SwiftUI vier Oberflächen. Für ein Hobby- oder Ein-Personen-Projekt rate ich davon ab.
+Native interfaces for Windows, GNOME **and** KDE together with SwiftUI would be four interfaces. For a hobby or one-person project I advise against it.
 
-### Was bei egui zu prüfen ist
-Aus dem „Übergangsfenster“ müsste eine vollwertige App werden. Wie weit es hinter der SwiftUI-Version liegt, habe ich nicht verglichen. Teste auf beiden Systemen früh:
-- **Bedienung:** Tastatur, Screenreader (egui unterstützt dafür AccessKit), Skalierung und helles wie dunkles Design.
-- **Text:** lange Rezepte bearbeiten, markieren und kopieren, Eingabemethoden und Sonderzeichen.
-- **Systemfunktionen:** Dateidialoge, Drag-and-drop, Timer-Mitteilungen, Zuordnung der Rezeptdateien und synchronisierte Ordner.
-- **Webimport:** egui bringt keinen Browser mit. Für Craft-Nähe wäre „URL einfügen und Rezept importieren“ naheliegend; Seiten mit Anmeldung oder viel JavaScript funktionieren damit eventuell nicht.
+### What to check with egui
+The “interim window” would have to become a full app. How far it lags behind the SwiftUI version I have not compared. Test early on both systems:
+- **Interaction:** keyboard, screen reader (egui supports AccessKit for this), scaling, and light as well as dark mode.
+- **Text:** editing long recipes, selecting and copying, input methods and special characters.
+- **System features:** file dialogs, drag and drop, timer notifications, recipe file associations and synced folders.
+- **Web import:** egui has no browser. Close to Craft would be “paste URL and import recipe”; pages with a login or a lot of JavaScript may not work that way.
 
-Dein Projekt nutzt eframe und egui **0.37**, Craft Anything **0.36**. Deswegen würde ich nicht zurückstufen. Für den Look kannst du dich an der Idee ihres [Designsystems](https://github.com/storytold/craft-anything/blob/main/docs/design-system.md) orientieren: zentrale Größen, Farben und Bedienelemente. Gestalte dabei deinen eigenen Stil.
+Your project uses eframe and egui **0.37**, Craft Anything **0.36**. So I would not downgrade. For the look you can follow the idea of their [design system](https://github.com/storytold/craft-anything/blob/main/docs/design-system.md): central sizes, colors and controls. Create your own style while doing so.
 
-Quellen: [Craft Anything](https://github.com/storytold/craft-anything), [ArtCraft-Standards](https://github.com/storytold/craft-contrib/tree/main/standards), [windows-rs, Stand November 2026](https://github.com/microsoft/windows-rs/issues/5445), [windows-reactor](https://docs.rs/windows-reactor/latest/windows_reactor/), [KDE: Rust mit Kirigami](https://develop.kde.org/docs/getting-started/rust/), [Relm4](https://docs.rs/relm4)
+Sources: [Craft Anything](https://github.com/storytold/craft-anything), [ArtCraft standards](https://github.com/storytold/craft-contrib/tree/main/standards), [windows-rs, as of November 2026](https://github.com/microsoft/windows-rs/issues/5445), [windows-reactor](https://docs.rs/windows-reactor/latest/windows_reactor/), [KDE: Rust with Kirigami](https://develop.kde.org/docs/getting-started/rust/), [Relm4](https://docs.rs/relm4)
