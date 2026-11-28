@@ -21,6 +21,31 @@ As of: 28 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS)
   file associations for `.paprikarecipes`, `.cook`, `.json`; timer notifications through the desktop.
 - **Open decision:** extend egui vs. GTK 4/libadwaita vs. Kirigami – mind the license question (see below).
 
+### P2 · Sync with Nextcloud Cookbook
+- **Requirement:** Recipes stay in sync with the [Nextcloud Cookbook](https://apps.nextcloud.com/apps/cookbook)
+  app, so the same recipes can be used in the browser via Nextcloud and in Recipe-Journal.
+- **Today:** Recipe-Journal already stores recipes in the Nextcloud Cookbook folder layout
+  (`Name/recipe.json` + `full.jpg`, schema.org). Pointing the cookbook at the synced Nextcloud
+  “Recipes” folder should therefore work at file level – not yet tested against a real Nextcloud.
+- **To do:** test with a real Nextcloud Cookbook folder (ids, categories/keywords, image names, thumbnails,
+  fields Nextcloud adds); optionally a direct connection via the Cookbook REST API
+  (`/apps/cookbook/api/v1/…`) for devices without the Nextcloud desktop/Files sync; app password stored in
+  the Keychain/credential store; conflict handling when both sides changed a recipe.
+- **Done when:** a recipe created or edited on either side appears on the other with all fields and the
+  photo, without duplicates; deletions are handled.
+
+### P2 · Sync with Mealie
+- **Requirement:** Two-way sync with a self-hosted [Mealie](https://mealie.io) server (recipes, ideally also
+  shopping lists and meal plans).
+- **Today:** Recipe-Journal exports schema.org JSON, which Mealie can import, but there is no live sync.
+- **To do:** connection to the Mealie REST API with server URL + API token (stored in the Keychain/credential
+  store); mapping between Mealie recipe ids/slugs and Recipe-Journal uids (kept in `x-rezeptbuch`);
+  initial import from Mealie, then incremental sync by modification date; conflict handling; mapping of
+  categories/tags, images, servings and times; optional sync of shopping lists and meal plan.
+- **Done when:** connecting a Mealie server shows its recipes in Recipe-Journal and changes flow both ways
+  without duplicates; works offline and catches up later.
+- **Note:** both syncs belong in the Rust core so that Mac, iPhone/iPad and later Windows/Linux share them.
+
 ### P2 · Further items
 - Meal planner with day/week/month views like the original.
 - Mac recipe page: ingredient column on the left like the original.
