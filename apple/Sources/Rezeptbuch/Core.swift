@@ -73,6 +73,7 @@ struct CoreStatus: Codable {
     var lastSync: String?
     var format: String?
     var foreignCount: Int?
+    var pendingPaths: [String]?
 }
 
 struct Summary: Codable, Hashable, Identifiable {
@@ -191,17 +192,17 @@ struct FormatOption: Identifiable, Hashable {
 }
 
 let exportFormats: [FormatOption] = [
-    FormatOption(id: "json", title: "schema.org JSON", detail: "Offener Web-Standard – lesen Nextcloud Kochbuch, Mealie, Tandoor, KitchenOwl u. v. m."),
-    FormatOption(id: "nextcloud", title: "Nextcloud Kochbuch (ZIP)", detail: "Ordner je Rezept mit recipe.json und Foto"),
-    FormatOption(id: "markdown", title: "Markdown", detail: "Lesbar in jedem Editor, Obsidian oder Git"),
-    FormatOption(id: "cooklang", title: "Cooklang", detail: "Offene Rezept-Auszeichnungssprache (.cook)"),
-    FormatOption(id: "paprika", title: "Paprika (.paprikarecipes)", detail: "App-spezifisch, für Paprika-kompatible Apps"),
+    FormatOption(id: "json", title: String(localized: "schema.org JSON"), detail: String(localized: "Offener Web-Standard – lesen Nextcloud Kochbuch, Mealie, Tandoor, KitchenOwl u. v. m.")),
+    FormatOption(id: "nextcloud", title: String(localized: "Nextcloud Kochbuch (ZIP)"), detail: String(localized: "Ordner je Rezept mit recipe.json und Foto")),
+    FormatOption(id: "markdown", title: String(localized: "Markdown"), detail: String(localized: "Lesbar in jedem Editor, Obsidian oder Git")),
+    FormatOption(id: "cooklang", title: String(localized: "Cooklang"), detail: String(localized: "Offene Rezept-Auszeichnungssprache (.cook)")),
+    FormatOption(id: "paprika", title: String(localized: "Paprika (.paprikarecipes)"), detail: String(localized: "App-spezifisch, für Paprika-kompatible Apps")),
 ]
 
 let storageFormats: [FormatOption] = [
-    FormatOption(id: "schema", title: "schema.org JSON (empfohlen)", detail: "Ein Ordner je Rezept mit recipe.json und full.jpg – dasselbe Format wie Nextcloud Kochbuch; Mealie, Tandoor und viele andere lesen es."),
-    FormatOption(id: "markdown", title: "Markdown", detail: "Eine .md-Datei je Rezept plus Foto – ideal für Obsidian, Git oder jeden Texteditor."),
-    FormatOption(id: "paprika", title: "Paprika (.paprikarecipe)", detail: "App-spezifisches, nicht offen dokumentiertes Format – nur für Kompatibilität."),
+    FormatOption(id: "schema", title: String(localized: "schema.org JSON (empfohlen)"), detail: String(localized: "Ein Ordner je Rezept mit recipe.json und full.jpg – dasselbe Format wie Nextcloud Kochbuch; Mealie, Tandoor und viele andere lesen es.")),
+    FormatOption(id: "markdown", title: String(localized: "Markdown"), detail: String(localized: "Eine .md-Datei je Rezept plus Foto – ideal für Obsidian, Git oder jeden Texteditor.")),
+    FormatOption(id: "paprika", title: String(localized: "Paprika (.paprikarecipe)"), detail: String(localized: "App-spezifisches, nicht offen dokumentiertes Format – nur für Kompatibilität.")),
 ]
 
-let mealSlots = ["Frühstück", "Mittagessen", "Abendessen", "Snack"]
+let mealSlots = [String(localized: "Frühstück"), String(localized: "Mittagessen"), String(localized: "Abendessen"), String(localized: "Snack")]

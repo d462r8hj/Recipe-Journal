@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 // MARK: - Teilen & Import
@@ -54,7 +53,7 @@ struct ShareDetailView: View {
             Picker("Format", selection: $format) {
                 ForEach(exportFormats) { Text($0.title).tag($0.id) }
             }
-            .pickerStyle(.radioGroup)
+            .radioPickerStyle()
             Text(exportFormats.first { $0.id == format }?.detail ?? "").font(.callout).foregroundStyle(.secondary)
             Picker("Rezepte", selection: $scope) {
                 Text("Alle Rezepte").tag("Alle")
@@ -62,7 +61,7 @@ struct ShareDetailView: View {
                 ForEach(model.categories) { Text($0.name).tag($0.name) }
             }
             .frame(maxWidth: 360)
-            Text("\(scopeUids.count) Rezept\(scopeUids.count == 1 ? "" : "e") ausgewählt").foregroundStyle(.secondary)
+            Text("\(scopeUids.count) Rezepte ausgewählt").foregroundStyle(.secondary)
             HStack {
                 Button("Exportieren …") { model.export(scopeUids, suggested: scope == "Alle" ? model.cookbookName : scope, format: format) }
                     .buttonStyle(.glassProminent)
@@ -117,8 +116,8 @@ struct ShareDetailView: View {
             Text("Dein Kochbuch ist ein normaler Ordner mit offenen Dateien. Teile ihn in iCloud Drive (Finder › Rechtsklick › Teilen), über Nextcloud, Syncthing, Dropbox/OneDrive oder ein Git-Repository – alle sehen dieselben Rezepte, Einkaufslisten und den Speiseplan und dürfen mitbearbeiten. Liegt der Ordner in Nextcloud, kann die Nextcloud-Kochbuch-App dieselben Rezepte direkt anzeigen.")
                 .foregroundStyle(.secondary)
             HStack {
-                Button("Ordner im Finder zeigen") {
-                    if let d = model.status.dir { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: d)]) }
+                Button(Platform.isMac ? "Ordner im Finder zeigen" : "In der Dateien-App zeigen") {
+                    if let d = model.status.dir { Platform.reveal(d) }
                 }
                 .buttonStyle(.glassProminent)
                 .disabled(model.status.dir == nil)
@@ -163,7 +162,7 @@ struct SettingsDetailView: View {
 
     @ViewBuilder private var storage: some View {
         Section("Aktuelles Kochbuch") {
-            LabeledContent("Dienst", value: model.status.service ?? "–")
+            LabeledContent("Dienst", value: model.status.open ? localizedService(model.status.service) : "–")
             LabeledContent("Ordner", value: model.status.demo == true ? "Beispielrezepte (nicht gespeichert)" : (model.status.dir ?? "–"))
             LabeledContent("Rezepte", value: "\(model.status.count ?? 0)")
             LabeledContent("Zuletzt synchronisiert", value: model.status.lastSync.map { "\($0) Uhr" } ?? "–")
@@ -176,8 +175,8 @@ struct SettingsDetailView: View {
                     model.reloadAll()
                     model.say("Synchronisiert")
                 }
-                Button("Im Finder zeigen") {
-                    if let d = model.status.dir { NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: d)]) }
+                Button(Platform.isMac ? "Im Finder zeigen" : "In der Dateien-App zeigen") {
+                    if let d = model.status.dir { Platform.reveal(d) }
                 }
                 .disabled(model.status.dir == nil)
             }
@@ -189,12 +188,12 @@ struct SettingsDetailView: View {
             })) {
                 ForEach(storageFormats) { Text($0.title).tag($0.id) }
             }
-            .pickerStyle(.radioGroup)
+            .radioPickerStyle()
             Text(storageFormats.first { $0.id == model.settings.storageFormat }?.detail ?? "")
                 .font(.caption).foregroundStyle(.secondary)
             if let n = model.status.foreignCount, n > 0 {
                 HStack {
-                    Text("\(n) Rezept\(n == 1 ? " liegt" : "e liegen") noch in einem anderen Format (z. B. Paprika).")
+                    Text("\(n) Rezepte liegen noch in einem anderen Format (z. B. Paprika).")
                     Spacer()
                     Button("Jetzt alle umwandeln") { model.setStorageFormat(model.settings.storageFormat, convert: true) }
                 }
@@ -206,8 +205,10 @@ struct SettingsDetailView: View {
         Section("Speicherort wechseln") {
             Toggle("Vorhandene Rezepte mitnehmen", isOn: $copy)
             HStack {
-                Button("iCloud Drive › Rezepte") { if let d = model.status.defaultIcloud { model.openCookbook(d, copy: copy) } }
-                    .disabled(!model.status.icloudAvailable)
+                Button(Platform.isMac ? "iCloud Drive › Rezepte" : "iCloud Drive-Ordner wählen …") {
+                    if Platform.isMac, let d = model.status.defaultIcloud { model.openCookbook(d, copy: copy) } else { model.pickCookbookFolder(copy: copy) }
+                }
+                    .disabled(!model.iCloudAvailableHere)
                 Button("Anderen Ordner wählen …") { model.pickCookbookFolder(copy: copy) }
             }
             Text("Funktioniert mit jedem Ordner: iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, Netzlaufwerk oder Git. Einkaufslisten, Vorräte, Speiseplan und Menüs liegen als JSON im Unterordner „Rezeptbuch-Daten“. Änderungen von anderen Geräten werden automatisch geladen.")
@@ -240,7 +241,7 @@ struct SettingsDetailView: View {
     @ViewBuilder private var categories: some View {
         Section("Kategorien") {
             ForEach(model.categories) { c in
-                LabeledContent(c.name, value: "\(c.count) Rezept\(c.count == 1 ? "" : "e")")
+                LabeledContent { Text("\(c.count) Rezepte") } label: { Text(verbatim: c.name) }
             }
         }
     }
@@ -261,7 +262,7 @@ struct OnboardingView: View {
 
     var body: some View {
         VStack(spacing: 16) {
-            Image(nsImage: makeAppIcon()).resizable().frame(width: 96, height: 96)
+            AppIconView().frame(width: 96, height: 96)
             Text("Willkommen im Rezeptbuch").font(.largeTitle.weight(.bold))
             Text("Wo sollen deine Rezepte liegen? Jedes Rezept wird offen als schema.org-JSON gespeichert (kompatibel mit Nextcloud Kochbuch, Mealie, Tandoor) und über deinen Speicher mit all deinen Geräten synchronisiert. Paprika-Dateien kannst du jederzeit importieren.")
                 .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 440)
@@ -271,7 +272,7 @@ struct OnboardingView: View {
                         Label("iCloud Drive verwenden", systemImage: "icloud").frame(width: 280)
                     }
                     .buttonStyle(.glassProminent)
-                    .disabled(!model.status.icloudAvailable)
+                    .disabled(!model.iCloudAvailableHere)
                     Button { model.pickCookbookFolder() } label: {
                         Label("Anderen Ordner wählen …", systemImage: "folder").frame(width: 280)
                     }
@@ -279,12 +280,25 @@ struct OnboardingView: View {
                 }
                 .controlSize(.extraLarge)
             }
-            Text(model.status.icloudAvailable ? "Ordner „Rezepte“ in iCloud Drive" : "iCloud Drive ist auf diesem Mac nicht eingeschaltet")
+            Text(model.iCloudAvailableHere
+                 ? (Platform.isMac ? "Ordner „Rezepte“ in iCloud Drive" : "Wähle in iCloud Drive einen Ordner, z. B. „Rezepte“ – denselben wie auf deinem Mac.")
+                 : "iCloud Drive ist auf diesem Gerät nicht eingeschaltet")
                 .font(.caption).foregroundStyle(.secondary)
             Text("Auch Nextcloud, Syncthing, Dropbox, OneDrive, ein Netzlaufwerk oder ein Git-Ordner funktionieren.")
                 .font(.caption).foregroundStyle(.tertiary)
         }
         .padding(40)
         .frame(width: 560)
+    }
+}
+
+extension View {
+    /// Radio buttons on the Mac, an inline list on iPhone/iPad.
+    @ViewBuilder func radioPickerStyle() -> some View {
+        #if os(macOS)
+        pickerStyle(.radioGroup)
+        #else
+        pickerStyle(.inline)
+        #endif
     }
 }

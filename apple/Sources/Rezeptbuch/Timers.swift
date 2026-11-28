@@ -1,4 +1,3 @@
-import AppKit
 import Observation
 import SwiftUI
 
@@ -25,6 +24,7 @@ final class TimerStore {
     func start(_ label: String, seconds: Int) {
         let t = CookTimer(label: label, total: TimeInterval(seconds), end: Date().addingTimeInterval(TimeInterval(seconds)))
         timers.append(t)
+        liveActivityChanged(t)
         ensureTicker()
     }
 
@@ -38,9 +38,13 @@ final class TimerStore {
             timers[i].pausedLeft = nil
             ensureTicker()
         }
+        liveActivityChanged(timers[i])
     }
 
-    func remove(_ id: UUID) { timers.removeAll { $0.id == id } }
+    func remove(_ id: UUID) {
+        timers.removeAll { $0.id == id }
+        liveActivityEnded(id)
+    }
 
     private func ensureTicker() {
         guard ticker == nil else { return }
@@ -54,8 +58,8 @@ final class TimerStore {
                         self.timers[i].finished = true
                         self.timers[i].end = nil
                         self.timers[i].pausedLeft = 0
-                        NSSound(named: "Glass")?.play()
-                        NSApp.requestUserAttention(.criticalRequest)
+                        Platform.timerFinishedAlert()
+                        self.liveActivityChanged(self.timers[i])
                     }
                 }
                 if !self.timers.contains(where: { $0.end != nil }) {
@@ -92,7 +96,7 @@ struct TimerPill: View {
                 }
                 .frame(width: large ? 26 : 16, height: large ? 26 : 16)
                 VStack(alignment: .leading, spacing: 0) {
-                    Text(timer.finished ? "Fertig!" : formatClock(left))
+                    (timer.finished ? Text("Fertig!") : Text(verbatim: formatClock(left)))
                         .font(large ? .title3.monospacedDigit().weight(.semibold) : .callout.monospacedDigit().weight(.medium))
                         .foregroundStyle(timer.finished ? .red : .primary)
                     Text(timer.label).font(.caption).foregroundStyle(.secondary).lineLimit(1)

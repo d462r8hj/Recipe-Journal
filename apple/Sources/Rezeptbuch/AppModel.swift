@@ -1,20 +1,20 @@
-import AppKit
 import Observation
 import SwiftUI
+import UniformTypeIdentifiers
 
 enum AppSection: String, CaseIterable, Identifiable, Hashable {
     case recipes, browser, groceries, pantry, mealPlan, menus, share, settings
     var id: String { rawValue }
     var title: String {
         switch self {
-        case .recipes: "Rezepte"
-        case .browser: "Browser"
-        case .groceries: "Einkaufsliste"
-        case .pantry: "Vorratskammer"
-        case .mealPlan: "Speiseplaner"
-        case .menus: "Menüs"
-        case .share: "Teilen & Import"
-        case .settings: "Einstellungen"
+        case .recipes: String(localized: "Rezepte")
+        case .browser: String(localized: "Browser")
+        case .groceries: String(localized: "Einkaufsliste")
+        case .pantry: String(localized: "Vorratskammer")
+        case .mealPlan: String(localized: "Speiseplaner")
+        case .menus: String(localized: "Menüs")
+        case .share: String(localized: "Teilen & Import")
+        case .settings: String(localized: "Einstellungen")
         }
     }
     var icon: String {
@@ -37,12 +37,12 @@ enum RecipeFilter: Hashable {
 
     var title: String {
         switch self {
-        case .all: "Alle Rezepte"
-        case .newest: "Neueste"
-        case .topRated: "Am besten bewertet"
-        case .favorites: "Favoriten"
-        case .uncategorized: "Unkategorisiert"
-        case .trash: "Papierkorb"
+        case .all: String(localized: "Alle Rezepte")
+        case .newest: String(localized: "Neueste")
+        case .topRated: String(localized: "Am besten bewertet")
+        case .favorites: String(localized: "Favoriten")
+        case .uncategorized: String(localized: "Unkategorisiert")
+        case .trash: String(localized: "Papierkorb")
         case .category(let c): c
         }
     }
@@ -51,6 +51,15 @@ enum RecipeFilter: Hashable {
 enum ViewMode: String, CaseIterable { case list, compact, grid }
 enum SortOrder: String, CaseIterable {
     case name = "Name", created = "Hinzugefügt", rating = "Bewertung", time = "Gesamtzeit"
+
+    var label: String {
+        switch self {
+        case .name: String(localized: "Name")
+        case .created: String(localized: "Hinzugefügt")
+        case .rating: String(localized: "Bewertung")
+        case .time: String(localized: "Gesamtzeit")
+        }
+    }
 }
 
 /// Everything the windows show. Data lives in the Rust core; this mirrors it.
@@ -84,13 +93,22 @@ final class AppModel {
     var sharePage = "export"
     var settingsPage = "storage"
     var editing: Recipe?
+    /// Recipe shown in the cooking view (iPhone/iPad: full screen; Mac: own window).
+    var cooking: String?
+    var importerShown = false
+    var folderPickerShown = false
+    var folderPickCopies = false
+    var exportDocument: ExportDocument?
+    var scannerShown = false
+    var scanTarget: ScanTarget = .recipe
+    var drawerOpen = false
     var toast: String?
     var busy: String?
     var needsOnboarding = false
     var screenshotMode = false
 
     let timers = TimerStore()
-    private var photoCache: [String: NSImage] = [:]
+    private var photoCache: [String: PlatformImage] = [:]
     private var pollTask: Task<Void, Never>?
 
     // MARK: loading
@@ -98,8 +116,12 @@ final class AppModel {
     func start(demo: Bool) {
         screenshotMode = demo
         do {
-            status = try Core.decode(CoreStatus.self, ["cmd": demo ? "open_demo" : "open_saved"])
-        } catch { say(error.localizedDescription) }
+            if !demo, let dir = Self.restoreBookmarkedFolder() {
+                status = try Core.decode(CoreStatus.self, ["cmd": "open", "dir": dir])
+            } else {
+                status = try Core.decode(CoreStatus.self, ["cmd": demo ? "open_demo" : "open_saved"])
+            }
+        } catch { sayText(error.localizedDescription) }
         needsOnboarding = !status.open
         reloadAll()
         if !demo { startPolling() }
@@ -117,6 +139,7 @@ final class AppModel {
         categories = (try? Core.decode([CategoryCount].self, ["cmd": "categories"])) ?? []
         status = (try? Core.decode(CoreStatus.self, ["cmd": "status"])) ?? status
         updateSearch()
+        downloadPendingCloudFiles()
     }
 
     func reloadDocs() {
@@ -140,13 +163,19 @@ final class AppModel {
                 if changed {
                     self.photoCache.removeAll()
                     self.reloadAll()
-                    self.say("Änderungen aus \(self.status.service ?? "der Cloud") geladen")
+                    self.say("Änderungen aus \(localizedService(self.status.service)) geladen")
                 }
             }
         }
     }
 
-    func say(_ text: String) {
+    /// Short message at the bottom (translated).
+    func say(_ text: LocalizedStringResource) {
+        sayText(String(localized: text))
+    }
+
+    /// Message that is already a finished string (e.g. an error from the system).
+    func sayText(_ text: String) {
         toast = text
         Task { @MainActor in
             try? await Task.sleep(for: .seconds(3.5))
@@ -166,30 +195,84 @@ final class AppModel {
             reloadAll()
             startPolling()
             say("Kochbuch „\(status.folder ?? "")“ geöffnet")
-        } catch { say(error.localizedDescription) }
+        } catch { sayText(error.localizedDescription) }
     }
 
+    /// Mac: the "Rezepte" folder in iCloud Drive. iPhone/iPad: the system folder picker
+    /// opens (choose or create a folder in iCloud Drive) – the same folder syncs everywhere.
     func useICloud() {
+        #if os(macOS)
         if let d = status.defaultIcloud { openCookbook(d, copy: status.demo == true ? false : status.open) }
+        #else
+        pickCookbookFolder(copy: status.demo == true ? false : status.open)
+        #endif
+    }
+
+    var iCloudAvailableHere: Bool {
+        #if os(macOS)
+        status.icloudAvailable
+        #else
+        iCloudSignedIn
+        #endif
     }
 
     func pickCookbookFolder(copy: Bool = false) {
-        let panel = NSOpenPanel()
-        panel.canChooseDirectories = true
-        panel.canChooseFiles = false
-        panel.canCreateDirectories = true
-        panel.prompt = "Als Kochbuch verwenden"
-        panel.message = "Wähle einen Ordner – z. B. in iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, einem Git-Repository oder auf einem Netzlaufwerk."
-        if panel.runModal() == .OK, let url = panel.url { openCookbook(url.path, copy: copy) }
+        folderPickCopies = copy
+        folderPickerShown = true
     }
+
+    /// The person picked a folder (iCloud Drive, Nextcloud, …) in the system picker.
+    func folderPicked(_ url: URL) {
+        _ = url.startAccessingSecurityScopedResource() // kept for the whole session
+        Self.saveBookmark(for: url)
+        openCookbook(url.path, copy: folderPickCopies)
+    }
+
+    private static let bookmarkKey = "cookbookBookmark"
+
+    /// iPhone/iPad can only reach a picked folder again through a bookmark.
+    private static func saveBookmark(for url: URL) {
+        #if os(iOS)
+        if let data = try? url.bookmarkData(options: [], includingResourceValuesForKeys: nil, relativeTo: nil) {
+            UserDefaults.standard.set(data, forKey: bookmarkKey)
+        }
+        #endif
+    }
+
+    private static func restoreBookmarkedFolder() -> String? {
+        #if os(iOS)
+        guard let data = UserDefaults.standard.data(forKey: bookmarkKey) else { return nil }
+        var stale = false
+        guard let url = try? URL(resolvingBookmarkData: data, options: [], relativeTo: nil, bookmarkDataIsStale: &stale) else { return nil }
+        _ = url.startAccessingSecurityScopedResource()
+        if stale { saveBookmark(for: url) }
+        return url.path
+        #else
+        return nil
+        #endif
+    }
+
+    /// iCloud keeps files that were not opened yet in the cloud; ask the system to fetch them.
+    private func downloadPendingCloudFiles() {
+        for p in status.pendingPaths ?? [] {
+            let placeholder = URL(fileURLWithPath: p)
+            var name = placeholder.lastPathComponent
+            if name.hasPrefix(".") { name.removeFirst() }
+            if name.hasSuffix(".icloud") { name.removeLast(".icloud".count) }
+            let real = placeholder.deletingLastPathComponent().appendingPathComponent(name)
+            try? FileManager.default.startDownloadingUbiquitousItem(at: real)
+        }
+    }
+
+    var iCloudSignedIn: Bool { FileManager.default.ubiquityIdentityToken != nil }
 
     func forgetCookbook(_ path: String) {
         status = (try? Core.decode(CoreStatus.self, ["cmd": "forget_cookbook", "dir": path])) ?? status
     }
 
     var cookbookName: String {
-        if status.demo == true { return "Mein Kochbuch" }
-        return status.folder ?? "Mein Kochbuch"
+        if status.demo == true { return String(localized: "Mein Kochbuch") }
+        return status.folder ?? String(localized: "Mein Kochbuch")
     }
 
     // MARK: recipes
@@ -233,12 +316,12 @@ final class AppModel {
 
     func recipe(_ uid: String) -> Recipe? { try? Core.decode(Recipe.self, ["cmd": "recipe", "uid": uid]) }
 
-    func photo(for s: Summary) -> NSImage? {
+    func photo(for s: Summary) -> PlatformImage? {
         guard s.hasPhoto else { return nil }
         if let img = photoCache[s.photoKey] { return img }
         guard let b64 = (try? Core.call(["cmd": "photo", "uid": s.uid])) as? String,
               let data = Data(base64Encoded: b64, options: .ignoreUnknownCharacters),
-              let img = NSImage(data: data) else { return nil }
+              let img = PlatformImage(data: data) else { return nil }
         photoCache[s.photoKey] = img
         return img
     }
@@ -250,7 +333,7 @@ final class AppModel {
         do {
             try Core.call(["cmd": "update", "fields": f])
             reloadRecipes()
-        } catch { say(error.localizedDescription) }
+        } catch { sayText(error.localizedDescription) }
     }
 
     func save(_ r: Recipe) {
@@ -259,8 +342,8 @@ final class AppModel {
         do {
             try Core.call(["cmd": "update", "fields": obj])
             reloadRecipes()
-            say("„\(r.name.isEmpty ? "Rezept" : r.name)“ gespeichert")
-        } catch { say(error.localizedDescription) }
+            say("„\(r.name)“ gespeichert")
+        } catch { sayText(error.localizedDescription) }
     }
 
     func newRecipe() {
@@ -321,35 +404,36 @@ final class AppModel {
 
     // MARK: import / export
 
-    func importItems(_ urls: [URL]) {
-        guard !urls.isEmpty else { return }
-        busy = "Importiere …"
+    func importItems(_ urls: [URL], done: (() -> Void)? = nil) {
+        guard !urls.isEmpty else { done?(); return }
+        busy = String(localized: "Importiere …")
         let paths = urls.map(\.path)
         Task {
             let result = await Task.detached { () -> Result<ImportReport, Error> in
                 Result { try Core.decode(ImportReport.self, ["cmd": "import", "paths": paths]) }
             }.value
             busy = nil
+            done?()
             switch result {
             case .success(let r):
                 reloadRecipes()
-                var msg = "\(r.added) neu, \(r.updated) aktualisiert aus \(r.files) Datei\(r.files == 1 ? "" : "en")"
-                if !r.errors.isEmpty { msg += " · \(r.errors.count) Hinweis\(r.errors.count == 1 ? "" : "e")" }
-                say(msg)
+                var msg = String(localized: "\(r.added) neu, \(r.updated) aktualisiert aus \(r.files) Dateien")
+                if !r.errors.isEmpty { msg += " · " + String(localized: "\(r.errors.count) Hinweise") }
+                sayText(msg)
                 if !r.last.isEmpty, r.added + r.updated == 1 { open(r.last) }
-            case .failure(let e): say(e.localizedDescription)
+            case .failure(let e): sayText(e.localizedDescription)
             }
         }
     }
 
-    func chooseImport() {
-        let panel = NSOpenPanel()
-        panel.canChooseFiles = true
-        panel.canChooseDirectories = true
-        panel.allowsMultipleSelection = true
-        panel.prompt = "Importieren"
-        panel.message = "Dateien, ganze Ordner oder Datenbanken: schema.org-JSON, Nextcloud-Kochbuch, Markdown, Cooklang, HTML, Paprika (.paprikarecipes/.paprikarecipe), SQLite"
-        if panel.runModal() == .OK { importItems(panel.urls) }
+    func chooseImport() { importerShown = true }
+
+    func importPicked(_ urls: [URL]) {
+        // keep access while the core reads the files in the background
+        let started = urls.map { $0.startAccessingSecurityScopedResource() }
+        importItems(urls) {
+            for (u, s) in zip(urls, started) where s { u.stopAccessingSecurityScopedResource() }
+        }
     }
 
     func exportExt(_ format: String, count: Int) -> String {
@@ -360,14 +444,22 @@ final class AppModel {
     func export(_ uids: [String], suggested: String, format: String = "json") {
         let count = uids.isEmpty ? recipes.count : uids.count
         let ext = exportExt(format, count: count)
-        let panel = NSSavePanel()
-        panel.nameFieldStringValue = suggested.replacingOccurrences(of: "/", with: "-") + "." + ext
-        panel.allowedContentTypes = [.init(filenameExtension: ext) ?? .data]
-        guard panel.runModal() == .OK, let url = panel.url else { return }
+        let tmp = FileManager.default.temporaryDirectory.appendingPathComponent("export-\(UUID().uuidString).\(ext)")
         do {
-            let n = try Core.call(["cmd": "export", "uids": uids, "path": url.path, "format": format]) as? Int ?? 0
-            say("\(n) Rezept\(n == 1 ? "" : "e") exportiert (\(exportFormats.first { $0.id == format }?.title ?? ext))")
-        } catch { say(error.localizedDescription) }
+            try Core.call(["cmd": "export", "uids": uids, "path": tmp.path, "format": format])
+            let data = try Data(contentsOf: tmp)
+            try? FileManager.default.removeItem(at: tmp)
+            exportDocument = ExportDocument(data: data,
+                                            filename: suggested.replacingOccurrences(of: "/", with: "-"),
+                                            type: UTType(filenameExtension: ext) ?? .data)
+        } catch { sayText(error.localizedDescription) }
+    }
+
+    func exportFinished(_ result: Result<URL, Error>) {
+        switch result {
+        case .success: say("Exportiert")
+        case .failure(let e): if (e as NSError).code != NSUserCancelledError { sayText(e.localizedDescription) }
+        }
     }
 
     /// A temporary file for the share sheet.
@@ -381,7 +473,7 @@ final class AppModel {
 
     /// Change how this cookbook stores recipes; optionally rewrite all existing ones.
     func setStorageFormat(_ id: String, convert: Bool) {
-        busy = convert ? "Wandle Rezepte um …" : nil
+        busy = convert ? String(localized: "Wandle Rezepte um …") : nil
         Task {
             let result = await Task.detached { () -> Result<Any, Error> in
                 Result { try Core.call(["cmd": "set_format", "format": id, "convert": convert]) }
@@ -392,8 +484,8 @@ final class AppModel {
                 let n = (v as? [String: Any])?["converted"] as? Int ?? 0
                 photoCache.removeAll()
                 reloadAll()
-                say(convert ? "\(n) Rezept\(n == 1 ? "" : "e") umgewandelt" : "Speicherformat geändert")
-            case .failure(let e): say(e.localizedDescription)
+                if convert { say("\(n) Rezepte umgewandelt") } else { say("Speicherformat geändert") }
+            case .failure(let e): sayText(e.localizedDescription)
             }
         }
     }
@@ -409,14 +501,14 @@ final class AppModel {
         case "menus": value = Core.object(menus)
         default: value = Core.object(settings)
         }
-        do { try Core.call(["cmd": "doc_set", "name": name, "value": value]) } catch { say(error.localizedDescription) }
+        do { try Core.call(["cmd": "doc_set", "name": name, "value": value]) } catch { sayText(error.localizedDescription) }
     }
 
     func addToGroceries(_ uids: [String], factor: Double = 1) {
         let list = selectedList ?? groceries.first?.id ?? ""
         let n = (try? Core.call(["cmd": "grocery_add_recipes", "list_id": list, "uids": uids, "factor": factor])) as? Int ?? 0
         reloadDocs()
-        say("\(n) Zutat\(n == 1 ? "" : "en") auf die Einkaufsliste gesetzt")
+        say("\(n) Zutaten auf die Einkaufsliste gesetzt")
     }
 
     func aisle(for name: String) -> String { ((try? Core.call(["cmd": "aisle", "name": name])) as? String) ?? "Sonstiges" }

@@ -9,14 +9,13 @@ func weekStart(_ offset: Int) -> Date {
 
 func weekTitle(_ offset: Int) -> String {
     switch offset {
-    case -1: return "Letzte Woche"
-    case 0: return "Diese Woche"
-    case 1: return "Nächste Woche"
+    case -1: return String(localized: "Letzte Woche")
+    case 0: return String(localized: "Diese Woche")
+    case 1: return String(localized: "Nächste Woche")
     default:
         let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
-        f.dateFormat = "d. MMM"
-        return "Woche ab \(f.string(from: weekStart(offset)))"
+        f.setLocalizedDateFormatFromTemplate("dMMM")
+        return String(localized: "Woche ab \(f.string(from: weekStart(offset)))")
     }
 }
 
@@ -89,8 +88,7 @@ struct MealPlanView: View {
         let meals = model.meals.filter { $0.date == key }.sorted { $0.slot < $1.slot }
         let isToday = Calendar.current.isDateInToday(day)
         let f = DateFormatter()
-        f.locale = Locale(identifier: "de_DE")
-        f.dateFormat = "EEEE, d. MMMM"
+        f.setLocalizedDateFormatFromTemplate("EEEEdMMMM")
         return VStack(alignment: .leading, spacing: 8) {
             HStack {
                 Text(f.string(from: day)).font(.headline).foregroundStyle(isToday ? Color.paprika : .primary)

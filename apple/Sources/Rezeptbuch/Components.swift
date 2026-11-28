@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 extension Color {
@@ -30,7 +29,7 @@ struct RecipeThumb: View {
         GeometryReader { geo in
             Group {
                 if let img = model.photo(for: summary) {
-                    Image(nsImage: img).resizable().scaledToFill()
+                    Image(platformImage: img).resizable().scaledToFill()
                 } else {
                     let (a, b) = tileColors(summary.name)
                     ZStack {
@@ -83,10 +82,10 @@ struct Chip: View {
 }
 
 struct EmptyStateView: View {
-    let title: String
-    let message: String
+    let title: LocalizedStringKey
+    let message: LocalizedStringKey
     var systemImage: String = "fork.knife"
-    var action: (String, () -> Void)?
+    var action: (LocalizedStringKey, () -> Void)?
 
     var body: some View {
         VStack(spacing: 10) {
@@ -101,6 +100,59 @@ struct EmptyStateView: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 }
+
+/// Supermarket aisles come from the core in German; show them in the app language.
+func localizedAisle(_ aisle: String) -> String {
+    switch aisle {
+    case "Obst & Gemüse": String(localized: "Obst & Gemüse")
+    case "Brot & Backwaren": String(localized: "Brot & Backwaren")
+    case "Milchprodukte & Eier": String(localized: "Milchprodukte & Eier")
+    case "Fleisch & Fisch": String(localized: "Fleisch & Fisch")
+    case "Backen": String(localized: "Backen")
+    case "Nudeln, Reis & Getreide": String(localized: "Nudeln, Reis & Getreide")
+    case "Gewürze & Öle": String(localized: "Gewürze & Öle")
+    case "Konserven & Saucen": String(localized: "Konserven & Saucen")
+    case "Tiefkühl": String(localized: "Tiefkühl")
+    case "Getränke": String(localized: "Getränke")
+    case "Sonstiges": String(localized: "Sonstiges")
+    default: aisle
+    }
+}
+
+/// Storage service names from the core ("Ordner", "Netzlaufwerk" …) in the app language.
+func localizedService(_ service: String?) -> String {
+    switch service ?? "" {
+    case "Ordner": String(localized: "Ordner")
+    case "Netzlaufwerk": String(localized: "Netzlaufwerk")
+    default: service ?? ""
+    }
+}
+
+/// The app mark drawn in SwiftUI (used on every platform).
+struct AppIconView: View {
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width
+            ZStack {
+                RoundedRectangle(cornerRadius: w * 0.225, style: .continuous)
+                    .fill(LinearGradient(colors: [Color(red: 0.95, green: 0.42, blue: 0.30), Color(red: 0.74, green: 0.17, blue: 0.14)],
+                                         startPoint: .top, endPoint: .bottom))
+                let cream = Color(red: 1, green: 0.95, blue: 0.9)
+                VStack(spacing: w * 0.02) {
+                    Circle().fill(cream).frame(width: w * 0.08)
+                    Capsule().fill(cream).frame(width: w * 0.5, height: w * 0.055)
+                    UnevenRoundedRectangle(bottomLeadingRadius: w * 0.07, bottomTrailingRadius: w * 0.07)
+                        .fill(cream).frame(width: w * 0.42, height: w * 0.28)
+                }
+                .offset(y: w * 0.03)
+            }
+        }
+        .aspectRatio(1, contentMode: .fit)
+    }
+}
+
+#if os(macOS)
+import AppKit
 
 /// App icon drawn in code (no image files needed).
 @MainActor
@@ -120,3 +172,4 @@ func makeAppIcon() -> NSImage {
     img.unlockFocus()
     return img
 }
+#endif

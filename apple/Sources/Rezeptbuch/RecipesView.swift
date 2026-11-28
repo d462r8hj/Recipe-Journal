@@ -34,7 +34,7 @@ struct RecipeFiltersView: View {
             ToolbarItem {
                 Menu {
                     Picker("Sortieren nach", selection: $model.sort) {
-                        ForEach(SortOrder.allCases, id: \.self) { Text($0.rawValue).tag($0) }
+                        ForEach(SortOrder.allCases, id: \.self) { Text($0.label).tag($0) }
                     }
                     .pickerStyle(.inline)
                 } label: {
@@ -143,19 +143,20 @@ struct RecipeCollectionView: View {
                     .pickerStyle(.segmented)
                 }
                 ToolbarItem(placement: .principal) {
-                    Text("\(visible.count) Rezept\(visible.count == 1 ? "" : "e")").foregroundStyle(.secondary)
+                    Text("\(visible.count) Rezepte").foregroundStyle(.secondary)
                 }
                 if model.filter == .trash && !model.trash.isEmpty {
                     ToolbarItem {
                         Button("Papierkorb leeren", role: .destructive) { model.purge(nil) }
                     }
                 }
-                ToolbarItem(placement: .primaryAction) {
-                    Button { model.newRecipe() } label: { Label("Neues Rezept", systemImage: "plus") }
-                        .help("Neues Rezept (⌘N)")
-                }
+                ToolbarItem(placement: .primaryAction) { AddRecipeMenu() }
             }
+            #if os(macOS)
             .searchable(text: $model.search, placement: .toolbar, prompt: "Suchen")
+            #else
+            .searchable(text: $model.search, prompt: "Suchen")
+            #endif
             .onChange(of: model.search) { model.updateSearch() }
         }
     }
@@ -188,7 +189,7 @@ struct RecipeRow: View {
                     Text(summary.categories.joined(separator: ", ")).font(.caption).foregroundStyle(.secondary).lineLimit(1)
                 }
                 if !summary.totalTime.isEmpty || !summary.servings.isEmpty {
-                    Text([summary.totalTime.isEmpty ? nil : "⏱ \(summary.totalTime)", summary.servings.isEmpty ? nil : "\(summary.servings) Portionen"]
+                    Text([summary.totalTime.isEmpty ? nil : "⏱ \(summary.totalTime)", summary.servings.isEmpty ? nil : String(localized: "\(summary.servings) Portionen")]
                         .compactMap { $0 }.joined(separator: "   "))
                         .font(.caption2).foregroundStyle(.tertiary)
                 }
@@ -232,7 +233,6 @@ struct RecipeCard: View {
 /// Context menu for a recipe in any list.
 struct RecipeMenuItems: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let uid: String
 
     var body: some View {
@@ -240,7 +240,7 @@ struct RecipeMenuItems: View {
             Button("Wiederherstellen") { model.restore(uid) }
             Button("Endgültig löschen", role: .destructive) { model.purge(uid) }
         } else if let s = model.summary(uid) {
-            Button("Kochen") { openWindow(id: "cook", value: uid) }
+            CookButton(uid: uid) { Text("Kochen") }
             Button("Bearbeiten") { model.edit(uid) }
             Button("Zur Einkaufsliste") { model.addToGroceries([uid]) }
             Button(model.settings.pinned.contains(uid) ? "Lösen" : "Anheften") { model.togglePin(uid) }

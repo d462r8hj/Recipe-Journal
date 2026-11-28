@@ -2,12 +2,18 @@ import SwiftUI
 
 struct RecipeDetailView: View {
     @Environment(AppModel.self) private var model
-    @Environment(\.openWindow) private var openWindow
     let uid: String
     @State private var recipe: Recipe?
     @State private var factor: Double = 1
     @State private var checked: Set<Int> = []
     @State private var width: CGFloat = 900
+    @State private var phoneTab = 0
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compact: Bool { sizeClass == .compact }
+    #else
+    private let compact = false
+    #endif
 
     private var summary: Summary? { model.summary(uid) }
 
@@ -18,7 +24,16 @@ struct RecipeDetailView: View {
                     VStack(alignment: .leading, spacing: 22) {
                         header(r, s)
                         Divider()
-                        if width > 720 {
+                        if compact {
+                            // iPhone: one at a time, like the original
+                            Picker("Ansicht", selection: $phoneTab) {
+                                Text("Zutaten").tag(0)
+                                Text("Zubereitung").tag(1)
+                            }
+                            .pickerStyle(.segmented)
+                            .controlSize(.large)
+                            if phoneTab == 0 { ingredients(r) } else { directions(r) }
+                        } else if width > 720 {
                             HStack(alignment: .top, spacing: 36) {
                                 ingredients(r).frame(width: 300, alignment: .leading)
                                 directions(r).frame(maxWidth: .infinity, alignment: .leading)
@@ -31,7 +46,7 @@ struct RecipeDetailView: View {
                         }
                         notes(r)
                     }
-                    .padding(28)
+                    .padding(compact ? 16 : 28)
                     .frame(maxWidth: 1000, alignment: .leading)
                     .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { width = $0 }
                     .frame(maxWidth: .infinity)
@@ -40,8 +55,13 @@ struct RecipeDetailView: View {
                 EmptyStateView(title: "Rezept nicht gefunden", message: "Es wurde vielleicht auf einem anderen Gerät gelöscht.")
             }
         }
-        .navigationTitle(recipe?.name ?? "Rezept")
-        .toolbar { toolbar }
+        .navigationTitle(recipe?.name ?? String(localized: "Rezept"))
+        .toolbar {
+            if compact { phoneToolbar } else { toolbar }
+        }
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .task(id: summary) { recipe = model.recipe(uid) }
     }
 
@@ -93,10 +113,57 @@ struct RecipeDetailView: View {
             }
             ToolbarSpacer(.fixed)
             ToolbarItem {
-                Button { openWindow(id: "cook", value: uid) } label: { Label("Kochen", systemImage: "frying.pan").labelStyle(.titleAndIcon) }
+                CookButton(uid: uid) { Label("Kochen", systemImage: "frying.pan").labelStyle(.titleAndIcon) }
                     .buttonStyle(.glassProminent)
                     .help("Zubereitungsansicht mit Timern")
             }
+        }
+    }
+
+    /// iPhone: few buttons, the rest in the ⋯ menu.
+    @ToolbarContentBuilder private var phoneToolbar: some ToolbarContent {
+        if let s = summary, !model.trash.contains(where: { $0.uid == uid }) {
+            ToolbarItem {
+                Button { model.addToGroceries([uid], factor: factor) } label: { Label("Zur Einkaufsliste", systemImage: "cart.badge.plus") }
+            }
+            ToolbarItem {
+                Button { model.update(uid, ["on_favorites": !s.onFavorites]) } label: {
+                    Label("Favorit", systemImage: s.onFavorites ? "heart.fill" : "heart")
+                }
+            }
+            ToolbarItem {
+                Menu {
+                    Picker("Menge", selection: $factor) {
+                        ForEach([0.5, 1, 1.5, 2, 3, 4], id: \.self) { Text(factorLabel($0)).tag($0) }
+                    }
+                    Button { model.togglePin(uid) } label: {
+                        Label(model.settings.pinned.contains(uid) ? "Lösen" : "Anheften", systemImage: "pin")
+                    }
+                    Menu("Teilen als") {
+                        ForEach(exportFormats.filter { ["json", "markdown", "cooklang"].contains($0.id) }) { f in
+                            if let url = model.shareFile([uid], name: s.name, format: f.id) { ShareLink(f.title, item: url) }
+                        }
+                    }
+                    Menu("Sichern als") {
+                        ForEach(exportFormats) { f in Button("\(f.title) …") { model.export([uid], suggested: s.name, format: f.id) } }
+                    }
+                    Divider()
+                    Button(role: .destructive) { model.moveToTrash(uid) } label: { Label("Löschen", systemImage: "trash") }
+                } label: { Label("Mehr", systemImage: "ellipsis") }
+            }
+            ToolbarItem {
+                Button { model.edit(uid) } label: { Label("Bearbeiten", systemImage: "pencil") }
+            }
+        }
+    }
+
+    private func metaIcon(_ key: String) -> String {
+        switch key {
+        case "Portionen": "person.2.fill"
+        case "Vorbereitung": "fork.knife"
+        case "Kochzeit": "flame.fill"
+        case "Gesamt": "clock"
+        default: "chart.bar.fill"
         }
     }
 
@@ -107,10 +174,10 @@ struct RecipeDetailView: View {
     private func header(_ r: Recipe, _ s: Summary) -> some View {
         HStack(alignment: .top, spacing: 22) {
             RecipeThumb(summary: s, corner: 16, letterSize: 64)
-                .frame(width: s.hasPhoto ? 260 : 150, height: s.hasPhoto ? 195 : 150)
+                .frame(width: compact ? 110 : (s.hasPhoto ? 260 : 150), height: compact ? 110 : (s.hasPhoto ? 195 : 150))
                 .shadow(color: .black.opacity(0.15), radius: 10, y: 4)
             VStack(alignment: .leading, spacing: 9) {
-                Text(r.name).font(.system(size: 30, weight: .bold)).textSelection(.enabled)
+                Text(r.name).font(.system(size: compact ? 22 : 30, weight: .bold)).textSelection(.enabled)
                 HStack(spacing: 14) {
                     StarRating(rating: r.rating, size: 17) { model.update(uid, ["rating": $0]) }
                     Button { model.update(uid, ["on_favorites": !r.onFavorites]) } label: {
@@ -124,11 +191,21 @@ struct RecipeDetailView: View {
                 }
                 let meta = [("Portionen", r.servings), ("Vorbereitung", r.prepTime), ("Kochzeit", r.cookTime),
                             ("Gesamt", r.totalTime), ("Schwierigkeit", r.difficulty)].filter { !$0.1.isEmpty }
-                if !meta.isEmpty {
+                if !meta.isEmpty && compact {
+                    // iPhone: compact icon line like the original (wraps instead of squeezing)
+                    FlowLayout(spacing: 12) {
+                        ForEach(meta, id: \.0) { k, v in
+                            Label(k == "Portionen" && factor != 1 ? "\(v) × \(factorLabel(factor))" : v, systemImage: metaIcon(k))
+                                .font(.caption.weight(.medium))
+                                .labelStyle(.titleAndIcon)
+                                .fixedSize()
+                        }
+                    }
+                } else if !meta.isEmpty {
                     HStack(spacing: 18) {
                         ForEach(meta, id: \.0) { k, v in
                             VStack(alignment: .leading, spacing: 1) {
-                                Text(k).font(.caption).foregroundStyle(.secondary)
+                                Text(LocalizedStringKey(k)).font(.caption).foregroundStyle(.secondary)
                                 Text(k == "Portionen" && factor != 1 ? "\(v) × \(factorLabel(factor))" : v).font(.callout.weight(.medium))
                             }
                         }
@@ -179,6 +256,10 @@ struct RecipeDetailView: View {
     private func directions(_ r: Recipe) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("Zubereitung").font(.title2.weight(.semibold))
+            if compact {
+                CookButton(uid: uid) { Label("Kochen starten", systemImage: "play.fill") }
+                    .buttonStyle(.glassProminent)
+            }
             let steps = cookingSteps(r.directions)
             if steps.isEmpty { Text("Keine Zubereitung eingetragen").foregroundStyle(.secondary) }
             ForEach(Array(steps.enumerated()), id: \.offset) { _, step in
@@ -213,7 +294,7 @@ struct RecipeDetailView: View {
     @ViewBuilder private func notes(_ r: Recipe) -> some View {
         ForEach([("Notizen", r.notes), ("Nährwerte", r.nutritionalInfo)].filter { !$0.1.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }, id: \.0) { title, text in
             VStack(alignment: .leading, spacing: 6) {
-                Text(title).font(.headline)
+                Text(LocalizedStringKey(title)).font(.headline)
                 Text(text).textSelection(.enabled).fixedSize(horizontal: false, vertical: true)
             }
             .padding(16)

@@ -1,7 +1,9 @@
 # build output (Rust, Swift, app bundle)
 /target/
-/macos/.build/
-/macos/.swiftpm/
+/apple/.build/
+/apple/iOS/build/
+xcuserdata/
+/apple/.swiftpm/
 *.xcodeproj/xcuserdata/
 
 # local test screenshots

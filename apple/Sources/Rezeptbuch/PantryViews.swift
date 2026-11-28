@@ -14,7 +14,7 @@ struct PantryFiltersView: View {
             }
             Section("Gänge") {
                 ForEach(aisles, id: \.self) { a in
-                    Label(a, systemImage: "square.stack").badge(model.pantry.filter { ($0.aisle.isEmpty ? "Sonstiges" : $0.aisle) == a }.count).tag(a)
+                    Label(localizedAisle(a), systemImage: "square.stack").badge(model.pantry.filter { ($0.aisle.isEmpty ? "Sonstiges" : $0.aisle) == a }.count).tag(a)
                 }
             }
         }
@@ -43,6 +43,7 @@ func dayString(_ d: Date) -> String {
 
 struct PantryItemsView: View {
     @Environment(AppModel.self) private var model
+    @Environment(\.horizontalSizeClass) private var sizeClass
     @State private var newItem = ""
 
     private var items: [PantryItem] {
@@ -72,6 +73,43 @@ struct PantryItemsView: View {
                 EmptyStateView(title: "Keine Vorräte",
                                message: "Trage ein, was du zu Hause hast. Beim Übernehmen von Rezepten auf die Einkaufsliste wird Vorhandenes automatisch abgehakt.",
                                systemImage: "cabinet")
+            } else if sizeClass == .compact {
+                // iPhone: one row per item, swipe for actions
+                List {
+                    ForEach(items) { item in
+                        HStack(spacing: 12) {
+                            Button { set(item.id, \.inStock, !item.inStock) } label: {
+                                Image(systemName: item.inStock ? "checkmark.circle.fill" : "circle")
+                                    .font(.title3).foregroundStyle(item.inStock ? Color.paprika : .secondary)
+                            }
+                            .buttonStyle(.plain)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("\(item.quantity.isEmpty ? "" : item.quantity + " ")\(item.name)")
+                                    .foregroundStyle(item.inStock ? .primary : .secondary)
+                                Text(localizedAisle(item.aisle)).font(.caption).foregroundStyle(.secondary)
+                            }
+                            Spacer()
+                            if let d = parseDay(item.expires) {
+                                Text(d, format: .dateTime.day().month(.abbreviated)).font(.caption)
+                                    .foregroundStyle(d < Date().addingTimeInterval(3 * 86400) ? Color.paprika : .secondary)
+                            }
+                        }
+                        .swipeActions {
+                            Button("Löschen", role: .destructive) {
+                                model.pantry.removeAll { $0.id == item.id }
+                                model.saveDoc("pantry")
+                            }
+                            Button("Einkaufen") {
+                                if let li = model.groceries.firstIndex(where: { $0.id == model.selectedList }) ?? model.groceries.indices.first {
+                                    model.groceries[li].items.append(GroceryItem(name: item.name, quantity: "", aisle: item.aisle))
+                                    model.saveDoc("groceries")
+                                }
+                            }
+                            .tint(.orange)
+                        }
+                    }
+                }
+                .listStyle(.plain)
             } else {
                 Table(items) {
                     TableColumn("Vorrätig") { item in
@@ -80,7 +118,7 @@ struct PantryItemsView: View {
                     .width(60)
                     TableColumn("Artikel") { item in TextField("", text: binding(item.id, \.name)) }
                     TableColumn("Menge") { item in TextField("", text: binding(item.id, \.quantity)) }.width(110)
-                    TableColumn("Gang") { item in Text(item.aisle).foregroundStyle(.secondary) }.width(150)
+                    TableColumn("Gang") { item in Text(localizedAisle(item.aisle)).foregroundStyle(.secondary) }.width(150)
                     TableColumn("Haltbar bis") { item in
                         HStack {
                             if let d = parseDay(item.expires) {
@@ -88,7 +126,7 @@ struct PantryItemsView: View {
                                     .labelsHidden()
                                 Button { set(item.id, \.expires, "") } label: { Image(systemName: "xmark.circle.fill") }.buttonStyle(.plain).foregroundStyle(.tertiary)
                             } else {
-                                Button("Datum") { set(item.id, \.expires, dayString(Date().addingTimeInterval(7 * 86400))) }.buttonStyle(.link)
+                                Button("Datum") { set(item.id, \.expires, dayString(Date().addingTimeInterval(7 * 86400))) }.buttonStyle(.borderless)
                             }
                         }
                     }

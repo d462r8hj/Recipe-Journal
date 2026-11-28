@@ -1,14 +1,32 @@
-import AppKit
 import SwiftUI
+#if os(macOS)
+import AppKit
+#else
+import UserNotifications
+#endif
 
 @main
 struct RezeptbuchApp: App {
+    #if os(macOS)
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
+    #endif
     @State private var model = AppModel.shared
 
+    #if os(iOS)
+    init() {
+        UNUserNotificationCenter.current().delegate = NotificationPresenter.shared
+        let args = ProcessInfo.processInfo.arguments
+        AppModel.shared.start(demo: args.contains("--demo"))
+        if let i = args.firstIndex(of: "--show"), i + 1 < args.count {
+            AppModel.shared.applyShowArgument(args[i + 1])
+        }
+    }
+    #endif
+
     var body: some Scene {
+        #if os(macOS)
         WindowGroup("Rezeptbuch", id: "main") {
-            MainView()
+            RootView()
                 .environment(model)
                 .frame(minWidth: 980, minHeight: 600)
                 .tint(Color.paprika)
@@ -23,8 +41,33 @@ struct RezeptbuchApp: App {
                 .frame(minWidth: 760, minHeight: 520)
         }
         .defaultSize(width: 1100, height: 760)
+        #else
+        WindowGroup {
+            RootView()
+                .environment(model)
+                .tint(Color.paprika)
+        }
+        #endif
     }
 }
+
+extension AppModel {
+    /// Test aid: open a given screen (`--show recipe|cook|groceries|pantry|mealPlan|menus|share|settings`).
+    func applyShowArgument(_ what: String) {
+        if what == "recipe" || what == "cook" {
+            if let first = visibleRecipes().first {
+                recipePath = [first.uid]
+                if what == "cook" { cooking = first.uid }
+            }
+        } else if what == "drawer" {
+            drawerOpen = true
+        } else if let s = AppSection(rawValue: what) {
+            section = s
+        }
+    }
+}
+
+#if os(macOS)
 
 struct AppCommands: Commands {
     let model: AppModel
@@ -137,3 +180,4 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
     }
 }
+#endif

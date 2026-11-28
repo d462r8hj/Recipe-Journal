@@ -14,6 +14,7 @@ let package = Package(
             name: "Rezeptbuch",
             dependencies: ["CRezeptbuch"],
             path: "Sources/Rezeptbuch",
+            exclude: ["Localizable.xcstrings"],  // compiled into the app bundle by build.rs
             swiftSettings: [.swiftLanguageMode(.v5)],
             linkerSettings: [
                 .unsafeFlags(["-L", coreLibDir]),

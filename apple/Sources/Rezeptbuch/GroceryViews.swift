@@ -92,10 +92,10 @@ struct GroceryItemsView: View {
                         Text("\(list.items.filter { !$0.checked }.count) offen").foregroundStyle(.secondary)
                     }
                     ToolbarItem {
-                        Button("Erledigte entfernen") {
+                        Button {
                             model.groceries[li].items.removeAll(where: \.checked)
                             model.saveDoc("groceries")
-                        }
+                        } label: { Label("Erledigte entfernen", systemImage: "checkmark.circle.badge.xmark") }
                         .disabled(!list.items.contains(where: \.checked))
                     }
                     ToolbarItem {
@@ -112,6 +112,10 @@ struct GroceryItemsView: View {
                             .help("Gekaufte Artikel in die Vorratskammer übernehmen")
                     }
                     ToolbarItem {
+                        Button { model.startScan(.groceries) } label: { Label("Liste scannen", systemImage: "doc.viewfinder") }
+                            .help("Handgeschriebene oder gedruckte Liste scannen")
+                    }
+                    ToolbarItem {
                         ShareLink(item: plainText(list)) { Label("Teilen", systemImage: "square.and.arrow.up") }
                     }
                 }
@@ -124,9 +128,10 @@ struct GroceryItemsView: View {
     private func groups(_ list: GroceryList) -> [(String, [GroceryItem])] {
         let open = list.items.filter { !$0.checked }
         let done = list.items.filter(\.checked)
-        let key: (GroceryItem) -> String = byRecipe ? { $0.recipe.isEmpty ? "Sonstiges" : $0.recipe } : { $0.aisle.isEmpty ? "Sonstiges" : $0.aisle }
+        let other = String(localized: "Sonstiges")
+        let key: (GroceryItem) -> String = byRecipe ? { $0.recipe.isEmpty ? other : $0.recipe } : { $0.aisle.isEmpty ? other : localizedAisle($0.aisle) }
         var out = Dictionary(grouping: open, by: key).map { ($0.key, $0.value) }.sorted { $0.0 < $1.0 }
-        if !done.isEmpty { out.append(("Erledigt", done)) }
+        if !done.isEmpty { out.append((String(localized: "Erledigt"), done)) }
         return out
     }
 

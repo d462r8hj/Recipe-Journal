@@ -56,11 +56,19 @@ final class WebController: NSObject, WKNavigationDelegate {
     }
 }
 
+#if os(macOS)
 struct WebViewRepresentable: NSViewRepresentable {
     let controller: WebController
     func makeNSView(context: Context) -> WKWebView { controller.view }
     func updateNSView(_ nsView: WKWebView, context: Context) {}
 }
+#else
+struct WebViewRepresentable: UIViewRepresentable {
+    let controller: WebController
+    func makeUIView(context: Context) -> WKWebView { controller.view }
+    func updateUIView(_ uiView: WKWebView, context: Context) {}
+}
+#endif
 
 struct BrowserBookmarksView: View {
     @Environment(AppModel.self) private var model
@@ -118,7 +126,11 @@ struct BrowserView: View {
                 ToolbarItem(placement: .principal) {
                     TextField("Adresse oder Suchbegriff", text: $field)
                         .textFieldStyle(.roundedBorder)
-                        .frame(minWidth: 320, idealWidth: 480)
+                        .frame(minWidth: 200, idealWidth: 480)
+                        #if os(iOS)
+                        .keyboardType(.webSearch)
+                        .textInputAutocapitalization(.never)
+                        #endif
                         .onSubmit { web.go(field) }
                 }
                 ToolbarItem {
@@ -142,7 +154,7 @@ struct BrowserView: View {
             return
         }
         if r.photoData == nil, let u = URL(string: r.imageUrl), !r.imageUrl.isEmpty,
-           let (data, _) = try? await URLSession.shared.data(from: u), NSImage(data: data) != nil {
+           let (data, _) = try? await URLSession.shared.data(from: u), PlatformImage(data: data) != nil {
             r.photoData = data.base64EncodedString()
             r.photo = UUID().uuidString + ".jpg"
         }

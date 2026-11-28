@@ -1,4 +1,3 @@
-import AppKit
 import SwiftUI
 
 /// Large, step-by-step cooking view in its own window: ingredients to tick off,
@@ -11,41 +10,69 @@ struct CookModeView: View {
     @State private var factor: Double = 1
     @State private var checked: Set<Int> = []
     @State private var awake: NSObjectProtocol?
+    @State private var ingredientsShown = false
+    #if os(iOS)
+    @Environment(\.horizontalSizeClass) private var sizeClass
+    private var compact: Bool { sizeClass == .compact }
+    #else
+    private let compact = false
+    #endif
 
     private var steps: [CookingStep] { cookingSteps(recipe?.directions ?? "").filter { !$0.isHeading } }
 
     var body: some View {
         Group {
             if let r = recipe {
-                HStack(spacing: 0) {
-                    ingredientPanel(r)
-                        .frame(width: 300)
-                    Divider()
+                if compact {
+                    // iPhone: steps fill the screen, ingredients in a sheet
                     stepPanel(r)
+                        .sheet(isPresented: $ingredientsShown) {
+                            ingredientPanel(r).presentationDetents([.medium, .large])
+                        }
+                } else {
+                    HStack(spacing: 0) {
+                        ingredientPanel(r)
+                            .frame(width: 300)
+                        Divider()
+                        stepPanel(r)
+                    }
                 }
             } else {
                 EmptyStateView(title: "Kein Rezept", message: "Öffne ein Rezept und wähle „Kochen“.")
             }
         }
         .navigationTitle(recipe.map { "Kochen: \($0.name)" } ?? "Zubereitung")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        #endif
         .toolbar {
-            ToolbarItem {
-                Picker("Menge", selection: $factor) {
-                    Text("½×").tag(0.5); Text("1×").tag(1.0); Text("2×").tag(2.0); Text("3×").tag(3.0)
+            if compact {
+                ToolbarItem {
+                    Button { ingredientsShown = true } label: { Label("Zutaten", systemImage: "list.bullet") }
                 }
-                .pickerStyle(.segmented)
-                .help("Menge anpassen")
+            }
+            ToolbarItem {
+                if compact {
+                    Menu {
+                        Picker("Menge", selection: $factor) {
+                            Text("½×").tag(0.5); Text("1×").tag(1.0); Text("2×").tag(2.0); Text("3×").tag(3.0)
+                        }
+                    } label: { Label("Menge", systemImage: "arrow.up.left.and.arrow.down.right") }
+                } else {
+                    Picker("Menge", selection: $factor) {
+                        Text("½×").tag(0.5); Text("1×").tag(1.0); Text("2×").tag(2.0); Text("3×").tag(3.0)
+                    }
+                    .pickerStyle(.segmented)
+                    .help("Menge anpassen")
+                }
             }
         }
         .task(id: uid) {
             recipe = model.recipe(uid)
             index = 0
         }
-        .onAppear {
-            // Keep the screen on while cooking.
-            awake = ProcessInfo.processInfo.beginActivity(options: [.idleDisplaySleepDisabled, .userInitiated], reason: "Kochmodus")
-        }
-        .onDisappear { if let a = awake { ProcessInfo.processInfo.endActivity(a) } }
+        .onAppear { Platform.keepScreenOn(true, token: &awake) }  // keep the screen on while cooking
+        .onDisappear { Platform.keepScreenOn(false, token: &awake) }
         .onKeyPress(.rightArrow) { next(); return .handled }
         .onKeyPress(.leftArrow) { prev(); return .handled }
         .onKeyPress(.space) { next(); return .handled }
@@ -102,7 +129,7 @@ struct CookModeView: View {
                     Text("Schritt \(step.number) von \(steps.count)")
                         .font(.headline).foregroundStyle(Color.paprika)
                     Text(step.text)
-                        .font(.system(size: 30, weight: .regular))
+                        .font(.system(size: compact ? 24 : 30, weight: .regular))
                         .lineSpacing(6)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
@@ -125,7 +152,7 @@ struct CookModeView: View {
                     }
                 }
                 .frame(maxWidth: 760, alignment: .leading)
-                .padding(.horizontal, 40)
+                .padding(.horizontal, compact ? 20 : 40)
                 Spacer(minLength: 20)
                 // running timers + navigation, floating on glass
                 GlassEffectContainer(spacing: 14) {

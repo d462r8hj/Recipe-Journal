@@ -18,34 +18,6 @@ struct MainView: View {
         } detail: {
             detailColumn
         }
-        .sheet(item: $model.editing) { r in
-            RecipeEditor(draft: r).environment(model)
-        }
-        .sheet(isPresented: Binding(get: { model.needsOnboarding && !model.screenshotMode },
-                                    set: { model.needsOnboarding = $0 })) {
-            OnboardingView().environment(model).interactiveDismissDisabled()
-        }
-        .overlay(alignment: .bottom) {
-            if let t = model.toast {
-                Text(t)
-                    .padding(.horizontal, 18).padding(.vertical, 10)
-                    .glassEffect(.regular, in: .capsule)
-                    .padding(.bottom, 22)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
-            }
-        }
-        .overlay {
-            if let b = model.busy {
-                HStack(spacing: 12) { ProgressView().controlSize(.small); Text(b) }
-                    .padding(18)
-                    .glassEffect(.regular, in: .rect(cornerRadius: 18))
-            }
-        }
-        .animation(.snappy, value: model.toast)
-        .dropDestination(for: URL.self) { urls, _ in
-            model.importItems(urls)
-            return true
-        }
     }
 
     @ViewBuilder private var contentColumn: some View {
@@ -120,7 +92,7 @@ struct SidebarView: View {
                 Image(systemName: model.status.service == "iCloud Drive" ? "icloud" : "folder")
                     .foregroundStyle(Color.paprika)
                 VStack(alignment: .leading, spacing: 1) {
-                    Text(model.status.open ? "\(model.status.service ?? "") · \(model.cookbookName)" : "Speicherort einrichten")
+                    Text(model.status.open ? "\(localizedService(model.status.service)) · \(model.cookbookName)" : "Speicherort einrichten")
                         .font(.callout).lineLimit(1)
                     if let pending = model.status.pendingCloud, pending > 0 {
                         Text("\(pending) werden aus der Cloud geladen …").font(.caption2).foregroundStyle(.secondary)
