@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- File types Recipe-Journal opens (imports into the open cookbook). -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-paprika-recipes">
+    <comment>Paprika recipe archive</comment>
+    <comment xml:lang="de">Paprika-Rezeptarchiv</comment>
+    <sub-class-of type="application/zip"/>
+    <generic-icon name="x-office-document"/>
+    <glob pattern="*.paprikarecipes"/>
+  </mime-type>
+  <mime-type type="application/x-paprika-recipe">
+    <comment>Paprika recipe</comment>
+    <comment xml:lang="de">Paprika-Rezept</comment>
+    <sub-class-of type="application/gzip"/>
+    <generic-icon name="x-office-document"/>
+    <glob pattern="*.paprikarecipe"/>
+  </mime-type>
+  <mime-type type="text/x-cooklang">
+    <comment>Cooklang recipe</comment>
+    <comment xml:lang="de">Cooklang-Rezept</comment>
+    <sub-class-of type="text/plain"/>
+    <generic-icon name="text-x-generic"/>
+    <glob pattern="*.cook"/>
+  </mime-type>
+</mime-info>

@@ -1,7 +1,10 @@
 #!/bin/bash
 # Builds the release files for a version:
-#   target/release-files/Recipe-Journal-<version>-macOS.dmg
-#   target/release-files/Recipe-Journal-<version>-iOS.ipa
+#   on a Mac:   target/release-files/Recipe-Journal-<version>-macOS.dmg
+#               target/release-files/Recipe-Journal-<version>-iOS.ipa
+#   on Linux:   target/release-files/Recipe-Journal-<version>-x86_64.flatpak
+#               target/release-files/Recipe-Journal-<version>-x86_64.AppImage (if appimagetool is installed)
+#               target/release-files/Recipe-Journal-<version>-linux-x86_64.tar.gz
 # usage: scripts/make-release.sh 0.4.0-alpha.1
 #
 # Without an Apple developer team the Mac app is only ad-hoc signed (not notarized)
@@ -12,6 +15,23 @@ APP_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 OUT="$APP_DIR/target/release-files"
 mkdir -p "$OUT"
 cd "$APP_DIR"
+
+if [ "$(uname -s)" = "Linux" ]; then
+  echo "== Linux: Flatpak"
+  "$APP_DIR/scripts/build-flatpak.sh" "$VERSION"
+  echo "== Linux: AppImage"
+  "$APP_DIR/scripts/build-appimage.sh" "$VERSION" || echo "   (AppImage skipped)"
+  echo "== Linux: tar.gz (binary, menu entry, icons, file types; install with scripts/install-linux.sh layout)"
+  STAGE="$(mktemp -d)"
+  "$APP_DIR/scripts/install-linux.sh" --prefix "$STAGE/Recipe-Journal-$VERSION" --no-cache >/dev/null
+  TGZ="$OUT/Recipe-Journal-$VERSION-linux-x86_64.tar.gz"
+  tar -C "$STAGE" -czf "$TGZ" "Recipe-Journal-$VERSION"
+  rm -rf "$STAGE"
+  echo "   $TGZ"
+  (cd "$OUT" && sha256sum Recipe-Journal-"$VERSION"-*x86_64* > "SHA256SUMS-$VERSION-linux.txt")
+  echo "== done: $OUT"
+  exit 0
+fi
 
 echo "== macOS"
 cargo build --release

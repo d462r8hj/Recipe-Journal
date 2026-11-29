@@ -1,0 +1,70 @@
+# Flatpak manifest for Recipe-Journal (Linux desktop app, egui on the Rust core).
+#
+# Build:  scripts/build-flatpak.sh          (vendors the crates, then runs flatpak-builder)
+# The build itself runs offline: crates come from target/flatpak/vendor.
+app-id: app.recipejournal.RecipeJournal
+runtime: org.freedesktop.Platform
+runtime-version: '26.08'
+sdk: org.freedesktop.Sdk
+sdk-extensions:
+  - org.freedesktop.Sdk.Extension.rust-stable
+command: rezeptbuch
+finish-args:
+  - --share=ipc
+  - --socket=wayland
+  - --socket=fallback-x11
+  - --device=dri
+  # "Paste URL and import" downloads recipe pages
+  - --share=network
+  # cookbook folders can live anywhere in the home folder (Nextcloud, Syncthing, Dropbox …)
+  - --filesystem=home
+  # network drives mounted by GNOME (GVfs) and KDE (KIO FUSE)
+  - --filesystem=xdg-run/gvfs
+  - --filesystem=xdg-run/kio-fuse
+  # timer notifications
+  - --talk-name=org.freedesktop.Notifications
+build-options:
+  append-path: /usr/lib/sdk/rust-stable/bin
+  env:
+    CARGO_HOME: /run/build/rezeptbuch/cargo
+    CARGO_NET_OFFLINE: 'true'
+    # small machines: keep memory use low (same limit as ~/.cargo/config.toml)
+    CARGO_BUILD_JOBS: '2'
+modules:
+  - name: rezeptbuch
+    buildsystem: simple
+    build-commands:
+      - cargo --offline build --release --locked -p rezeptbuch
+      - install -Dm755 target/release/rezeptbuch /app/bin/rezeptbuch
+      - install -Dm644 packaging/linux/app.recipejournal.RecipeJournal.desktop /app/share/applications/app.recipejournal.RecipeJournal.desktop
+      - install -Dm644 packaging/linux/app.recipejournal.RecipeJournal.metainfo.xml /app/share/metainfo/app.recipejournal.RecipeJournal.metainfo.xml
+      - install -Dm644 packaging/linux/app.recipejournal.RecipeJournal.mime.xml /app/share/mime/packages/app.recipejournal.RecipeJournal.xml
+      - install -Dm644 packaging/linux/icons/scalable/app.recipejournal.RecipeJournal.svg /app/share/icons/hicolor/scalable/apps/app.recipejournal.RecipeJournal.svg
+      - for s in 16 24 32 48 64 128 256 512; do install -Dm644 packaging/linux/icons/${s}x${s}/app.recipejournal.RecipeJournal.png /app/share/icons/hicolor/${s}x${s}/apps/app.recipejournal.RecipeJournal.png; done
+    sources:
+      - type: dir
+        path: ../..
+        skip:
+          - target
+          - .git
+          - .flatpak-builder
+          - checks
+          - capture
+          - reference
+          - inbox
+          - attachments
+          - pinned
+          - investigation.cany
+      # crates for the offline build (created by scripts/build-flatpak.sh with `cargo vendor`)
+      - type: dir
+        path: ../../target/flatpak/vendor
+        dest: vendor
+      - type: inline
+        dest: .cargo
+        dest-filename: config.toml
+        contents: |
+          [source.crates-io]
+          replace-with = "vendored-sources"
+
+          [source.vendored-sources]
+          directory = "vendor"

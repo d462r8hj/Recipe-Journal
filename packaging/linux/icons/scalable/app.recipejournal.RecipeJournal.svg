@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Recipe-Journal app icon: a cooking pot on a paprika-red rounded square -->
+<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d9553a"/>
+      <stop offset="1" stop-color="#b8361f"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#bg)"/>
+  <rect x="8" y="8" width="112" height="56" rx="28" fill="#ffffff" opacity="0.08"/>
+  <!-- steam -->
+  <path d="M50 30c-4 5 4 8 0 13M64 26c-4 5 4 8 0 13M78 30c-4 5 4 8 0 13" fill="none" stroke="#fff1e6" stroke-width="4" stroke-linecap="round" opacity="0.75"/>
+  <!-- lid knob and lid -->
+  <circle cx="64" cy="51" r="5.5" fill="#fff1e6"/>
+  <rect x="29" y="55" width="70" height="8" rx="4" fill="#fff1e6"/>
+  <!-- pot body with handles -->
+  <path d="M34 66h60v22c0 9-7 16-16 16H50c-9 0-16-7-16-16z" fill="#fff1e6"/>
+  <rect x="22" y="70" width="14" height="7" rx="3.5" fill="#fff1e6"/>
+  <rect x="92" y="70" width="14" height="7" rx="3.5" fill="#fff1e6"/>
+  <rect x="42" y="78" width="44" height="4" rx="2" fill="#c43e28" opacity="0.25"/>
+</svg>
