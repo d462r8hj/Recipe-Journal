@@ -121,3 +121,21 @@ mod linux {
         Ok(())
     }
 }
+
+#[cfg(all(test, target_os = "linux"))]
+mod tests {
+    /// Shows a real desktop notification: `cargo test -p rezeptbuch -- --ignored notification`
+    #[test]
+    #[ignore]
+    fn notification() {
+        super::linux::notify("Recipe-Journal test", "Timer abgelaufen").expect("notification sent");
+    }
+
+    /// The desktop portal answers the colour scheme (needs a desktop session).
+    #[test]
+    #[ignore]
+    fn color_scheme() {
+        let conn = zbus::blocking::Connection::session().unwrap();
+        assert!(super::linux::read_color_scheme(&conn).is_some());
+    }
+}

@@ -117,8 +117,10 @@ impl Model {
                     ui.add_space(6.0);
                     let mut url = ui.data_mut(|d| d.get_temp::<String>(egui::Id::unique("web_url")).unwrap_or_default());
                     ui.horizontal(|ui| {
-                        let (_, enter) = entry(ui, &mut url, "https://…", (ui.available_width() - 190.0).max(200.0));
+                        let (field, enter) = entry(ui, &mut url, "https://…", (ui.available_width() - 190.0).max(200.0));
                         if ui.button("📋").on_hover_text(t("Aus Zwischenablage einfügen")).clicked() {
+                            // paste goes to the focused field
+                            field.request_focus();
                             ui.ctx().send_viewport_cmd(egui::ViewportCommand::RequestPaste);
                         }
                         if accent_button(ui, &t("Laden und importieren")).clicked() || enter {
@@ -271,7 +273,7 @@ impl Model {
                         ui.end_row();
                     }
                 });
-                if ui.button(format!("＋ {}", t("Neue Kategorie"))).clicked() {
+                if ui.button(format!("+ {}", t("Neue Kategorie"))).clicked() {
                     self.dialog = Some(Dialog::NewCategory(String::new()));
                 }
             }),
@@ -416,7 +418,9 @@ impl Model {
                 Dialog::NewCategory(name) => {
                     ui.label(RichText::new(t("Neue Kategorie")).size(18.0).strong());
                     let r = ui.add(egui::TextEdit::singleline(name).hint_text(t("Name")).desired_width(f32::INFINITY));
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     if buttons(ui, &t("Anlegen"), !name.trim().is_empty(), &mut keep) || (enter && !name.trim().is_empty()) {
                         let n = name.clone();
                         self.add_category(&n);
@@ -426,7 +430,9 @@ impl Model {
                 Dialog::NewList(name) => {
                     ui.label(RichText::new(t("Neue Einkaufsliste")).size(18.0).strong());
                     let r = ui.add(egui::TextEdit::singleline(name).hint_text(t("Name")).desired_width(f32::INFINITY));
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     if buttons(ui, &t("Anlegen"), true, &mut keep) || enter {
                         let l = GroceryList { id: core::new_id(), name: if name.trim().is_empty() { t("Einkaufsliste") } else { name.trim().to_string() }, items: Vec::new() };
                         self.selected_list = Some(l.id.clone());
@@ -438,7 +444,9 @@ impl Model {
                 Dialog::NewMenu(name) => {
                     ui.label(RichText::new(t("Neues Menü")).size(18.0).strong());
                     let r = ui.add(egui::TextEdit::singleline(name).hint_text(t("Name")).desired_width(f32::INFINITY));
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     if buttons(ui, &t("Anlegen"), true, &mut keep) || enter {
                         let m = RecipeMenu { id: core::new_id(), name: if name.trim().is_empty() { t("Menü") } else { name.trim().to_string() }, ..Default::default() };
                         self.selected_menu = Some(m.id.clone());
@@ -478,7 +486,9 @@ impl Model {
                         }
                     });
                     let r = ui.add(egui::TextEdit::singleline(query).hint_text(t("Rezept suchen oder eigenen Eintrag")).desired_width(f32::INFINITY));
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     let q = query.to_lowercase();
                     let mut list: Vec<(String, String)> =
                         self.recipes.iter().filter(|s| q.is_empty() || s.name.to_lowercase().contains(&q)).map(|s| (s.name.clone(), s.uid.clone())).collect();
@@ -509,7 +519,9 @@ impl Model {
                 Dialog::MenuAddRecipe { query } => {
                     ui.label(RichText::new(t("Rezept hinzufügen")).size(18.0).strong());
                     let r = ui.add(egui::TextEdit::singleline(query).hint_text(t("Suchen")).desired_width(f32::INFINITY));
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                     let q = query.to_lowercase();
                     let mut list: Vec<(String, String)> =
                         self.recipes.iter().filter(|s| q.is_empty() || s.name.to_lowercase().contains(&q)).map(|s| (s.name.clone(), s.uid.clone())).collect();
@@ -544,7 +556,9 @@ impl Model {
                     muted(ui, t("Füge die Adresse einer Rezeptseite ein. Die Seite wird geladen und das Rezept zum Prüfen im Editor geöffnet."));
                     let r = ui.add(egui::TextEdit::singleline(url).hint_text("https://…").desired_width(f32::INFINITY));
                     if url.is_empty() {
+                        if ui.memory(|m| m.focused().is_none()) {
                         r.request_focus();
+                    }
                     }
                     small_muted(ui, t("Seiten mit Anmeldung oder viel JavaScript funktionieren so eventuell nicht."));
                     if let Some(e) = error {
@@ -596,7 +610,9 @@ impl Model {
                 );
                 let r = ui.add(egui::TextEdit::multiline(text).desired_rows(12).desired_width(f32::INFINITY));
                 if text.is_empty() {
-                    r.request_focus();
+                    if ui.memory(|m| m.focused().is_none()) {
+                        r.request_focus();
+                    }
                 }
                 if buttons(ui, &t(if is_list { "Übernehmen" } else { "Erkennen" }), !text.trim().is_empty(), &mut keep) {
                     let tx = text.clone();

@@ -194,3 +194,32 @@ pub fn decode_b64(b64: &str, max: u32) -> Option<egui::ColorImage> {
     let rgba = img.to_rgba8();
     Some(egui::ColorImage::from_rgba_unmultiplied([rgba.width() as usize, rgba.height() as usize], rgba.as_raw()))
 }
+
+#[cfg(test)]
+mod tests {
+    use std::io::{Read, Write};
+
+    /// "Paste URL and import" against a local web server: download, then the core finds the recipe.
+    #[test]
+    fn web_import_from_a_page() {
+        let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+        let port = listener.local_addr().unwrap().port();
+        std::thread::spawn(move || {
+            let page = r#"<html><head><script type="application/ld+json">
+                {"@context":"https://schema.org","@type":"Recipe","name":"Ofenkartoffeln",
+                 "recipeIngredient":["1 kg Kartoffeln","2 EL Öl"],
+                 "recipeInstructions":[{"@type":"HowToStep","text":"40 Minuten backen."}]}
+                </script></head><body></body></html>"#;
+            if let Ok((mut s, _)) = listener.accept() {
+                let mut buf = [0u8; 2048];
+                let _ = s.read(&mut buf);
+                let _ = write!(s, "HTTP/1.1 200 OK\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{page}", page.len());
+            }
+        });
+        let r = super::fetch_recipe(&format!("http://127.0.0.1:{port}/rezept")).expect("recipe found");
+        assert_eq!(r.name, "Ofenkartoffeln");
+        assert!(r.ingredients.contains("1 kg Kartoffeln"));
+        assert!(!r.uid.is_empty() && !r.created.is_empty());
+        assert_eq!(super::normalize_url("example.org/x"), "https://example.org/x");
+    }
+}

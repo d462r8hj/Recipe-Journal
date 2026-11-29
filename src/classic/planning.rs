@@ -19,7 +19,7 @@ fn column_title(ui: &mut egui::Ui, title: &str, add: Option<&str>) -> bool {
         if let Some(tip) = add {
             ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
                 ui.add_space(8.0);
-                clicked = ui.button("＋").on_hover_text(tip).clicked();
+                clicked = ui.button("+").on_hover_text(tip).clicked();
             });
         }
     });
@@ -421,7 +421,7 @@ impl Model {
                                     ui.horizontal(|ui| {
                                         ui.label(RichText::new(long_day(*day)).strong().color(if *day == today { p.accent } else { p.text }));
                                         ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                                            if ui.small_button("＋").on_hover_text(t("Gericht hinzufügen")).clicked() {
+                                            if ui.small_button("+").on_hover_text(t("Gericht hinzufügen")).clicked() {
                                                 add_for = Some(key.clone());
                                             }
                                         });
@@ -541,7 +541,7 @@ impl Model {
         let mut today = false;
         egui::Frame::new().inner_margin(Margin { left: 22, right: 16, top: 10, bottom: 8 }).show(ui, |ui| {
             ui.horizontal_wrapped(|ui| {
-                if accent_button(ui, &format!("＋ {}", t("Rezept hinzufügen"))).clicked() {
+                if accent_button(ui, &format!("+ {}", t("Rezept hinzufügen"))).clicked() {
                     add = true;
                 }
                 if ui.add_enabled(has, egui::Button::new(format!("🛒 {}", t("Zur Einkaufsliste")))).clicked() {

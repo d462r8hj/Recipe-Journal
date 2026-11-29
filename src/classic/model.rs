@@ -281,6 +281,7 @@ pub struct Model {
     pub needs_onboarding: bool,
     pub screenshot_mode: bool,
     pub focus_search: bool,
+    pub scroll_to_selection: bool,
     pub pending_files: Vec<PathBuf>,
     last_poll: f64,
     pub now: f64,
@@ -350,11 +351,14 @@ impl Model {
             needs_onboarding: false,
             screenshot_mode: demo,
             focus_search: false,
+            scroll_to_selection: false,
             pending_files: files,
             last_poll: 0.0,
             now: 0.0,
         };
-        let cmd = if demo { "open_demo" } else { "open_saved" };
+        // screenshots use the sample recipes unless REZEPTBUCH_SHOT_DEMO=0 (then the saved cookbook)
+        let samples = demo && std::env::var("REZEPTBUCH_SHOT_DEMO").as_deref() != Ok("0");
+        let cmd = if samples { "open_demo" } else { "open_saved" };
         match core::get::<Status>(json!({"cmd": cmd})) {
             Ok(s) => m.status = s,
             Err(e) => m.say_text(e),
@@ -473,6 +477,10 @@ impl Model {
                 self.last_poll = self.now;
                 self.jobs.poll(ctx);
             }
+        }
+        // files from "Open with" or drag and drop before a cookbook was open
+        if self.status.open && !self.pending_files.is_empty() && self.jobs.running == 0 {
+            self.start_pending_import(ctx);
         }
         for label in self.timers.tick() {
             super::platform::notify(&label, &t("Timer abgelaufen"));
@@ -692,6 +700,19 @@ impl Model {
         match self.recipe(&uid) {
             Some(r) => self.detail = Some(Detail::build(r, hash, self.factor)),
             None => self.detail = None,
+        }
+    }
+
+    /// Show another filter; the first recipe in it is selected (three columns, like the Mac).
+    pub fn set_filter(&mut self, f: Filter) {
+        if self.filter != f {
+            self.filter = f;
+            self.grid_open = false;
+            if let Some(first) = self.visible().first().map(|s| s.uid.clone()) {
+                self.select(&first);
+            } else {
+                self.selected = None;
+            }
         }
     }
 

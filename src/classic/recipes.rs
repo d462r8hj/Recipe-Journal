@@ -56,7 +56,7 @@ impl Model {
             empty_state(ui, "📖", &t("Keine Rezepte"), &t("Füge Rezepte hinzu: neues Rezept, Import von Dateien, eine Webseite oder kopierter Text."));
             ui.vertical_centered(|ui| {
                 ui.add_space(10.0);
-                if accent_button(ui, &format!("＋  {}", t("Neues Rezept"))).clicked() {
+                if accent_button(ui, &format!("+  {}", t("Neues Rezept"))).clicked() {
                     self.new_recipe();
                 }
                 if ui.button(format!("🌐  {}", t("Webseite importieren …"))).clicked() {
@@ -77,9 +77,23 @@ impl Model {
         let compact = self.prefs.view_mode == ViewMode::Compact;
         let row_h = if compact { 32.0 } else { 70.0 };
         let selected = self.selected.clone();
-        let mut scroll_to = None;
         let ctx = ui.ctx().clone();
-        egui::ScrollArea::vertical().id_salt("list_scroll").auto_shrink([false, false]).show_rows(ui, row_h, visible.len(), |ui, range| {
+        let mut area = egui::ScrollArea::vertical().id_salt("list_scroll").auto_shrink([false, false]);
+        // keyboard selection (↑/↓): keep the selected row in view
+        if std::mem::take(&mut self.scroll_to_selection) {
+            if let Some(i) = selected.as_ref().and_then(|u| visible.iter().position(|s| &s.uid == u)) {
+                let view_h = ui.available_height();
+                let state = egui::scroll_area::State::load(ui.ctx(), ui.make_persistent_id(egui::IdSalt::new("list_scroll")));
+                let cur = state.map(|s| s.clamped_offset().y).unwrap_or(0.0);
+                let top = i as f32 * row_h;
+                if top < cur {
+                    area = area.vertical_scroll_offset(top);
+                } else if top + row_h > cur + view_h {
+                    area = area.vertical_scroll_offset(top + row_h - view_h);
+                }
+            }
+        }
+        area.show_rows(ui, row_h, visible.len(), |ui, range| {
             ui.spacing_mut().item_spacing.y = 0.0;
             for s in &visible[range] {
                 let is_sel = selected.as_deref() == Some(s.uid.as_str());
@@ -90,16 +104,9 @@ impl Model {
                 if resp.double_clicked() && !self.in_trash(&s.uid) {
                     self.start_cooking(&s.uid);
                 }
-                if is_sel && resp.has_focus() {
-                    scroll_to = None;
-                }
                 resp.context_menu(|ui| self.recipe_menu(ui, &s.uid));
             }
         });
-        // keep the keyboard selection visible
-        if let Some(r) = scroll_to {
-            ui.scroll_to_rect(r, None);
-        }
     }
 
     fn recipe_row(&mut self, ui: &mut egui::Ui, ctx: &egui::Context, s: &Summary, is_sel: bool, compact: bool, h: f32) -> egui::Response {

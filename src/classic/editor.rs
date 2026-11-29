@@ -121,7 +121,7 @@ impl Model {
                     cats.sort_by_key(|c| c.to_lowercase());
                     for c in cats {
                         let on = r.categories.contains(&c);
-                        let text = RichText::new(if on { format!("✔ {c}") } else { format!("＋ {c}") }).size(13.0).color(if on { p.accent } else { p.text });
+                        let text = RichText::new(if on { format!("✔ {c}") } else { format!("+ {c}") }).size(13.0).color(if on { p.accent } else { p.text });
                         let btn = egui::Button::new(text).fill(if on { p.accent_soft } else { p.chip }).corner_radius(CornerRadius::same(12));
                         let resp = ui.add(btn);
                         resp.widget_info(|| egui::WidgetInfo::selected(egui::Role::CheckBox, true, on, &c));

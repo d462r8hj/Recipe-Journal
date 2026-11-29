@@ -181,6 +181,7 @@ impl App {
                 };
                 let uid = v[j].uid.clone();
                 m.select(&uid);
+                m.scroll_to_selection = true;
             }
         }
         if enter && m.prefs.view_mode == ViewMode::Grid && sel.is_some() {
@@ -214,7 +215,7 @@ impl App {
             }
             ui.add_space(12.0);
             ui.add_enabled_ui(m.editing.is_none(), |ui| {
-                ui.menu_button(RichText::new(format!("＋  {}", t("Neues Rezept"))).strong().color(p.accent), |ui| {
+                ui.menu_button(RichText::new(format!("+  {}", t("Neues Rezept"))).strong().color(p.accent), |ui| {
                     if ui.button(format!("✏  {}   Ctrl+N", t("Neues Rezept erstellen"))).clicked() {
                         m.new_recipe();
                     }
@@ -308,15 +309,14 @@ impl App {
                 for (f, icon) in smart {
                     let n = m.count(&f);
                     if nav_item(ui, icon, &f.title(), Some(n), m.filter == f).clicked() {
-                        m.filter = f;
-                        m.grid_open = false;
+                        m.set_filter(f);
                     }
                 }
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
                     section_label(ui, &t("Kategorien"));
                     ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("＋").on_hover_text(t("Neue Kategorie")).clicked() {
+                        if ui.small_button("+").on_hover_text(t("Neue Kategorie")).clicked() {
                             m.dialog = Some(Dialog::NewCategory(String::new()));
                         }
                     });
@@ -327,8 +327,7 @@ impl App {
                 for c in m.categories.clone() {
                     let f = Filter::Category(c.name.clone());
                     if nav_item(ui, "▪", &c.name, Some(c.count), m.filter == f).clicked() {
-                        m.filter = f;
-                        m.grid_open = false;
+                        m.set_filter(f);
                     }
                 }
             }
