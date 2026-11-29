@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+- **iPhone/iPad:** the welcome screen no longer runs off the screen (e.g. iPhone 15); “Use iCloud Drive”
+  and “Choose Another Folder …” now open the system folder picker (they did nothing before), and
+  “Try It First with Sample Recipes” lets you continue without choosing a folder.
+
 ## 0.5.0-alpha.1 – 29 Nov 2026 (early alpha, Linux)
 
 First version for **Linux** (GNOME and KDE, Wayland and X11). The Mac and iPhone/iPad apps are
