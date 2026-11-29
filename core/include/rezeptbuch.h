@@ -3,7 +3,7 @@
  *
  *   macOS   SwiftUI     links librezeptbuch_core.a
  *   Windows WinUI 3/C#  P/Invoke rezeptbuch_core.dll
- *   Linux   GTK 4       uses the Rust crate directly (or this header from C/Vala)
+ *   Linux   egui        uses the Rust crate directly (rezeptbuch_core::call)
  *
  * One call in, one JSON answer out:
  *   request  {"cmd": "recipes"}
@@ -15,7 +15,7 @@
  *   import{paths}, export{uids,path}, poll, rescan, doc_get{name}, doc_set{name,value}
  *   (name = groceries | pantry | meals | menus | settings),
  *   grocery_add_recipes{list_id,uids,factor}, parse_web{scripts,url,html},
- *   timers{text}, scale_text{text,factor}, split_quantity{line}, aisle{name}, aisles,
+ *   timers{text}, steps{text} (numbered cooking steps), scale_text{text,factor}, split_quantity{line}, aisle{name}, aisles,
  *   parse_text{text} (scan/OCR/clipboard -> recipe draft), list_items{text},
  *   set_format{format,convert}, export_ext{format,count}.
  * The core is thread-safe; calls may come from any thread.

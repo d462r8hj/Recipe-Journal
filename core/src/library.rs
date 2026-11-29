@@ -84,8 +84,16 @@ pub fn describe_location(dir: &Path) -> (String, String) {
         "Google Drive"
     } else if s.contains("Nextcloud") || s.contains("ownCloud") {
         "Nextcloud"
-    } else if s.starts_with("/Volumes/") {
+    } else if s.starts_with("/Volumes/")
+        || s.starts_with("/mnt/")
+        || s.starts_with("/media/")
+        || s.starts_with("/run/media/")
+        || s.contains("/gvfs/")
+        || s.contains("/kio-fuse-")
+    {
         "Netzlaufwerk"
+    } else if dir.components().any(|c| c.as_os_str() == "Sync" || c.as_os_str() == "Syncthing") {
+        "Syncthing"
     } else {
         "Ordner"
     };
@@ -580,7 +588,12 @@ fn config_path() -> PathBuf {
     } else if cfg!(target_os = "windows") {
         std::env::var_os("APPDATA").map(PathBuf::from).unwrap_or_else(home).join("Rezeptbuch/config.json")
     } else {
-        home().join(".config/rezeptbuch/config.json")
+        // XDG base directories (inside a Flatpak this is ~/.var/app/<id>/config)
+        std::env::var_os("XDG_CONFIG_HOME")
+            .map(PathBuf::from)
+            .filter(|p| p.is_absolute())
+            .unwrap_or_else(|| home().join(".config"))
+            .join("rezeptbuch/config.json")
     }
 }
 
@@ -595,5 +608,22 @@ impl Config {
             let _ = std::fs::create_dir_all(parent);
         }
         let _ = std::fs::write(p, serde_json::to_vec_pretty(self).unwrap_or_default());
+    }
+}
+
+#[cfg(test)]
+mod location_tests {
+    use super::describe_location;
+    use std::path::Path;
+
+    #[test]
+    fn linux_locations() {
+        let d = |p: &str| describe_location(Path::new(p)).0;
+        assert_eq!(d("/home/a/Nextcloud/Rezepte"), "Nextcloud");
+        assert_eq!(d("/home/a/Sync/Rezepte"), "Syncthing");
+        assert_eq!(d("/run/user/1000/gvfs/smb-share:server=nas,share=k/Rezepte"), "Netzlaufwerk");
+        assert_eq!(d("/mnt/nas/Rezepte"), "Netzlaufwerk");
+        assert_eq!(d("/home/a/Dropbox/Rezepte"), "Dropbox");
+        assert_eq!(describe_location(Path::new("/home/a/Rezepte")), ("Ordner".into(), "Rezepte".into()));
     }
 }

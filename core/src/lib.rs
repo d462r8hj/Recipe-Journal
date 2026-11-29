@@ -210,6 +210,7 @@ fn handle(req: &Value) -> Result<Value, String> {
             return Ok(status(guard.as_ref()));
         }
         "timers" => return Ok(json!(text::find_timers(s(req, "text")))),
+        "steps" => return Ok(json!(text::cooking_steps(s(req, "text")))),
         "scale_text" => {
             let f = req.get("factor").and_then(|v| v.as_f64()).unwrap_or(1.0);
             let out: Vec<String> = s(req, "text").lines().map(|l| text::scale_line(l, f)).collect();

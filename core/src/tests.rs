@@ -72,3 +72,61 @@ fn import_save_reload_export() {
     println!("ok: {:?}", lib.entries.iter().map(|e| e.recipe.name.clone()).collect::<Vec<_>>());
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// The JSON interface as the egui front end (Linux/Windows) uses it, against a real folder.
+/// Only this test touches the global state of `call`.
+#[test]
+fn json_interface_against_a_folder() {
+    use serde_json::{json, Value};
+    let call = |v: Value| -> Value {
+        let out: Value = serde_json::from_str(&crate::call(&v.to_string())).unwrap();
+        assert_eq!(out["ok"], json!(true), "{v} -> {out}");
+        out["data"].clone()
+    };
+    // keep the person's own config untouched
+    let base = std::env::temp_dir().join(format!("rezeptbuch-json-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&base);
+    std::env::set_var("XDG_CONFIG_HOME", base.join("config"));
+    let dir = base.join("Kochbuch");
+
+    let steps = call(json!({"cmd": "steps", "text": "Soße:\n1. Rühren\n2. 5 Min. köcheln"}));
+    assert_eq!(steps.as_array().unwrap().len(), 3);
+    assert_eq!(steps[2]["number"], json!(2));
+
+    let st = call(json!({"cmd": "open", "dir": dir}));
+    assert_eq!(st["open"], json!(true));
+    let saved = call(json!({"cmd": "update", "fields": {
+        "uid": "T-1", "name": "Linsensuppe", "ingredients": "200 g Linsen\n1 Zwiebel", "directions": "Kochen"}}));
+    assert_eq!(saved["name"], json!("Linsensuppe"));
+    assert_eq!(call(json!({"cmd": "recipes"})).as_array().unwrap().len(), 1);
+
+    // another device adds a recipe -> poll notices it
+    let mut other = crate::library::Library::open(dir.clone());
+    let mut r = crate::recipe::Recipe::new_empty();
+    r.name = "Brot".into();
+    std::thread::sleep(std::time::Duration::from_millis(20));
+    other.save(r).unwrap();
+    assert_eq!(call(json!({"cmd": "poll"})), json!(true));
+    assert_eq!(call(json!({"cmd": "recipes"})).as_array().unwrap().len(), 2);
+    assert_eq!(call(json!({"cmd": "poll"})), json!(false));
+
+    // shopping list by aisle, pantry items are ticked off
+    call(json!({"cmd": "doc_set", "name": "pantry", "value": [{"id": "p1", "name": "Zwiebel", "in_stock": true}]}));
+    let lists = call(json!({"cmd": "doc_get", "name": "groceries"}));
+    let list_id = lists[0]["id"].as_str().unwrap_or("").to_string();
+    assert_eq!(call(json!({"cmd": "grocery_add_recipes", "list_id": list_id, "uids": ["T-1"], "factor": 2.0})), json!(2));
+    let items = call(json!({"cmd": "doc_get", "name": "groceries"}))[0]["items"].clone();
+    assert_eq!(items[0]["quantity"], json!("400 g"));
+    assert_eq!(items[1]["checked"], json!(true));
+    // our own write is not reported as a change from elsewhere
+    assert_eq!(call(json!({"cmd": "poll"})), json!(false));
+
+    // trash, restore, storage format
+    call(json!({"cmd": "trash", "uid": "T-1"}));
+    assert_eq!(call(json!({"cmd": "trash_list"})).as_array().unwrap().len(), 1);
+    call(json!({"cmd": "restore", "uid": "T-1"}));
+    let f = call(json!({"cmd": "set_format", "format": "markdown", "convert": true}));
+    assert_eq!(f["status"]["format"], json!("markdown"));
+    assert!(dir.join("Linsensuppe.md").exists());
+    let _ = std::fs::remove_dir_all(&base);
+}
