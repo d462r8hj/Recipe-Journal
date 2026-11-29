@@ -1,8 +1,9 @@
 # Changelog
 
-## 0.5.0 – unreleased (branch `linux-build`)
+## 0.5.0-alpha.1 – 29 Nov 2026 (early alpha, Linux)
 
-First version for **Linux** (GNOME and KDE, Wayland and X11).
+First version for **Linux** (GNOME and KDE, Wayland and X11). The Mac and iPhone/iPad apps are
+unchanged since 0.4.0-alpha.1; their DMG and IPA are added to this release from a Mac.
 
 ### New
 - Full desktop app (egui, pure Rust) on the same core as the Apple apps: recipes with search,
@@ -23,14 +24,17 @@ First version for **Linux** (GNOME and KDE, Wayland and X11).
 ### Files
 | File | For |
 |---|---|
-| `Recipe-Journal-0.5.0-x86_64.flatpak` | Linux (any distribution with Flatpak) – `flatpak install --user …` |
-| `Recipe-Journal-0.5.0-linux-x86_64.tar.gz` | Linux without Flatpak (binary, menu entry, icons) |
+| `Recipe-Journal-0.5.0-alpha.1-x86_64.flatpak` | Linux (any distribution with Flatpak) – `flatpak install --user …` |
+| `Recipe-Journal-0.5.0-alpha.1-x86_64.AppImage` | Linux without installing – make it executable and run it |
+| `Recipe-Journal-0.5.0-alpha.1-linux-x86_64.tar.gz` | Linux without Flatpak (binary, menu entry, icons, file types) |
+| `SHA256SUMS-0.5.0-alpha.1-linux.txt` | checksums |
 
 ### Known limitations
 - No scanning from a photo on Linux yet (paste the text instead).
 - Web import works for pages that contain schema.org recipe data in their HTML; pages behind a login
   or rendered only by JavaScript may not work.
 - Tested on a Wayland desktop; KDE, X11 and the Orca screen reader still need a manual pass.
+- Please back up your recipe folder first – this is an early test version.
 
 ## 0.4.0-alpha.1 – 28 Nov 2026 (early alpha)
 

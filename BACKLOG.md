@@ -1,6 +1,6 @@
 # Backlog – Recipe-Journal
 
-As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0 Linux on `linux-build`
+As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0-alpha.1 (Linux, branch `linux-build`)
 
 ## Open
 
@@ -15,7 +15,7 @@ As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0
   English/German; keyboard, screen reader, high DPI and light/dark mode are tested.
 - **Open decision:** extend egui vs. WinUI 3 (`windows-reactor` in Rust or C#) – see the analysis below.
 
-### P1 · Linux build – done in 0.5.0 (branch `linux-build`)
+### P1 · Linux build – done in 0.5.0-alpha.1 (branch `linux-build`)
 - **Decision:** extend egui (pure Rust, no GTK/libadwaita/Qt).
 - **Done:** full desktop app in `src/classic/` on `rezeptbuch_core::call`; Flatpak manifest and
   bundle script, AppImage script, `.desktop`, icon, MIME types and file associations for

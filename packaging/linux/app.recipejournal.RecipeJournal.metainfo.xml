@@ -53,7 +53,7 @@
   </requires>
   <content_rating type="oars-1.1"/>
   <releases>
-    <release version="0.5.0" date="2026-11-29">
+    <release version="0.5.0~alpha.1" date="2026-11-29" type="development">
       <description>
         <p>First Linux version: the full desktop app with Flatpak packaging.</p>
       </description>
