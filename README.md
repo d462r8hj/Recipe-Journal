@@ -33,7 +33,7 @@ iPhone/iPad:
 rustup target add aarch64-apple-ios aarch64-apple-ios-sim
 apple/iOS/build-core.sh                                   # core as an XCFramework
 xcodegen generate --spec apple/iOS/project.yml            # optional, the project is checked in
-open apple/iOS/RecipeJournal.xcodeproj                    # set your team, run on a device
+open apple/iOS/RecipeJournal.xcodeproj                    # set your team (enable iCloud), run on a device
 ```
 
 Release files:

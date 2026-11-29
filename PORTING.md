@@ -41,10 +41,16 @@ All commands are listed in `core/include/rezeptbuch.h`.
 - **Layout:** three columns on iPad and Mac (NavigationSplitView); on iPhone like the original with a
   slide-out main menu (☰), a title button for filters and the search field at the bottom; lists collapse
   via `preferredCompactColumn`.
-- **iCloud:** no app-specific container needed – on iPhone/iPad you pick the same iCloud Drive folder as on
-  the Mac in the system folder picker. Access is remembered as a security-scoped bookmark; iCloud files that
-  are not downloaded yet are fetched with `startDownloadingUbiquitousItem`. Works the same way with
-  Nextcloud, Dropbox etc. through the Files app.
+- **iCloud:** “Use iCloud Drive” finds or creates the app's own folder in iCloud Drive (iCloud container
+  `iCloud.app.recipejournal.ios`, shown as “Recipe-Journal” in Files and Finder). iOS only allows that
+  with the iCloud entitlement, which takes effect when the app is signed with a developer team
+  (Xcode › Signing & Capabilities › iCloud › iCloud Documents; the entitlements are already in
+  `project.yml`). The container id is “iCloud.” + bundle id – change both together. Unsigned builds and
+  devices without iCloud fall back to the system folder picker; a picked folder is remembered as a
+  security-scoped bookmark. On the Mac, “Use iCloud Drive” opens the same app folder
+  (`~/Library/Mobile Documents/iCloud~app~recipejournal~ios/Documents`) once an iPhone has created it,
+  otherwise “Rezepte” in iCloud Drive. iCloud files that are not downloaded yet are fetched with
+  `startDownloadingUbiquitousItem`. Nextcloud, Dropbox etc. work through the Files app and the picker.
 - **Timers:** ActivityKit Live Activity (Lock Screen, Dynamic Island, StandBy) plus a time-sensitive notification.
 - **Scanning:** VisionKit document camera or photos → Vision text recognition (de/en) → `parse_text` in the core.
 - **Languages:** String Catalog (source German, English translated); app name “Recipe-Journal” in English,

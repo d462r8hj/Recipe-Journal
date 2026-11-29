@@ -207,11 +207,44 @@ final class AppModel {
         reloadAll()
     }
 
-    func useICloud() {
+    /// The app's own folder in iCloud Drive (shown as "Recipe-Journal"/"Rezeptbuch" in Files and Finder).
+    /// iOS only lets an app create and find a folder there through its iCloud container,
+    /// which needs the iCloud permission of a signed build.
+    static let iCloudContainerFolder = "iCloud~app~recipejournal~ios"
+
+    /// iCloud: use the app's own iCloud folder (found or created automatically).
+    /// Falls back to the system folder picker when the build has no iCloud permission
+    /// (e.g. unsigned alpha) or iCloud Drive is off.
+    func useICloud(copy: Bool? = nil) {
+        let copy = copy ?? (status.demo == true ? false : status.open)
         #if os(macOS)
-        if let d = status.defaultIcloud { openCookbook(d, copy: status.demo == true ? false : status.open) }
+        // Same folder as on iPhone/iPad when it exists, else "Rezepte" in iCloud Drive.
+        let shared = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Mobile Documents/\(Self.iCloudContainerFolder)/Documents")
+        if FileManager.default.fileExists(atPath: shared.path) {
+            openCookbook(shared.path, copy: copy)
+        } else if let d = status.defaultIcloud {
+            openCookbook(d, copy: copy)
+        }
         #else
-        pickCookbookFolder(copy: status.demo == true ? false : status.open)
+        busy = String(localized: "Suche den iCloud-Ordner …")
+        Task {
+            // Apple: ask for the container off the main thread (it may set it up first).
+            let folder = await Task.detached { () -> URL? in
+                guard let base = FileManager.default.url(forUbiquityContainerIdentifier: nil) else { return nil }
+                let docs = base.appendingPathComponent("Documents", isDirectory: true)
+                try? FileManager.default.createDirectory(at: docs, withIntermediateDirectories: true)
+                return FileManager.default.fileExists(atPath: docs.path) ? docs : nil
+            }.value
+            busy = nil
+            if let folder {
+                UserDefaults.standard.removeObject(forKey: Self.bookmarkKey) // no picked folder any more
+                openCookbook(folder.path, copy: copy)
+            } else {
+                say("Kein eigener iCloud-Ordner verfügbar – bitte wähle einen Ordner in iCloud Drive.")
+                pickCookbookFolder(copy: copy)
+            }
+        }
         #endif
     }
 

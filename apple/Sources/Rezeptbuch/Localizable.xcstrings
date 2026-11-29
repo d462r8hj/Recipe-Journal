@@ -1127,6 +1127,22 @@
         }
       }
     },
+    "Die App findet oder erstellt ihren Ordner in iCloud Drive automatisch.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Die App findet oder erstellt ihren Ordner in iCloud Drive automatisch."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "The app finds or creates its folder in iCloud Drive automatically."
+          }
+        }
+      }
+    },
     "Die Zwischenablage enthält keinen Text": {
       "localizations": {
         "de": {
@@ -2259,6 +2275,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "No text recognized"
+          }
+        }
+      }
+    },
+    "Kein eigener iCloud-Ordner verfügbar – bitte wähle einen Ordner in iCloud Drive.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Kein eigener iCloud-Ordner verfügbar – bitte wähle einen Ordner in iCloud Drive."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "No app folder in iCloud available – please choose a folder in iCloud Drive."
           }
         }
       }
@@ -3479,6 +3511,22 @@
         }
       }
     },
+    "Ordner „Rezepte“ in iCloud Drive – oder der App-Ordner, falls dein iPhone ihn schon angelegt hat": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Ordner „Rezepte“ in iCloud Drive – oder der App-Ordner, falls dein iPhone ihn schon angelegt hat"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "“Rezepte” folder in iCloud Drive – or the app folder if your iPhone has already created it"
+          }
+        }
+      }
+    },
     "Papierkorb": {
       "localizations": {
         "de": {
@@ -4115,6 +4163,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Search"
+          }
+        }
+      }
+    },
+    "Suche den iCloud-Ordner …": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Suche den iCloud-Ordner …"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Looking for the iCloud folder …"
           }
         }
       }

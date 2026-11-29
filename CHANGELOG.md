@@ -7,6 +7,12 @@
   and “Choose Another Folder …” now open the system folder picker (they did nothing before), and
   “Try It First with Sample Recipes” lets you continue without choosing a folder.
 
+### Changed
+- **iCloud on iPhone/iPad:** “Use iCloud Drive” now finds or creates the app's own folder in iCloud Drive
+  (“Recipe-Journal” in Files and Finder) instead of asking for a folder. This needs a build signed with a
+  developer team that has iCloud enabled; unsigned builds still show the folder picker. On the Mac the same
+  button uses that folder once it exists, so Mac and iPhone share it automatically.
+
 ## 0.5.0-alpha.1 – 29 Nov 2026 (early alpha, Linux)
 
 First version for **Linux** (GNOME and KDE, Wayland and X11). The Mac and iPhone/iPad apps are

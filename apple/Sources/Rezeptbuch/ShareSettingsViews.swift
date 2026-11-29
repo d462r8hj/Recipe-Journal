@@ -205,10 +205,8 @@ struct SettingsDetailView: View {
         Section("Speicherort wechseln") {
             Toggle("Vorhandene Rezepte mitnehmen", isOn: $copy)
             HStack {
-                Button(Platform.isMac ? "iCloud Drive › Rezepte" : "iCloud Drive-Ordner wählen …") {
-                    if Platform.isMac, let d = model.status.defaultIcloud { model.openCookbook(d, copy: copy) } else { model.pickCookbookFolder(copy: copy) }
-                }
-                    .disabled(!model.iCloudAvailableHere)
+                Button("iCloud Drive verwenden") { model.useICloud(copy: copy) }
+                    .disabled(Platform.isMac && !model.iCloudAvailableHere)
                 Button("Anderen Ordner wählen …") { model.pickCookbookFolder(copy: copy) }
             }
             Text("Funktioniert mit jedem Ordner: iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, Netzlaufwerk oder Git. Einkaufslisten, Vorräte, Speiseplan und Menüs liegen als JSON im Unterordner „Rezeptbuch-Daten“. Änderungen von anderen Geräten werden automatisch geladen.")
@@ -290,7 +288,7 @@ struct OnboardingView: View {
                 .frame(maxWidth: 320)
                 .padding(.top, 6)
                 Text(model.iCloudAvailableHere
-                     ? (Platform.isMac ? "Ordner „Rezepte“ in iCloud Drive" : "Wähle in iCloud Drive einen Ordner, z. B. „Rezepte“ – denselben wie auf deinem Mac.")
+                     ? (Platform.isMac ? "Ordner „Rezepte“ in iCloud Drive – oder der App-Ordner, falls dein iPhone ihn schon angelegt hat" : "Die App findet oder erstellt ihren Ordner in iCloud Drive automatisch.")
                      : "iCloud Drive ist auf diesem Gerät nicht eingeschaltet")
                     .font(.caption).foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)

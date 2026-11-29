@@ -68,6 +68,7 @@
 		0C977CAFFF2C26094DFE01CC /* RecipeDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RecipeDetailView.swift; sourceTree = "<group>"; };
 		11D87CD3FB5E8B6ABFBBC17C /* TimerSystem.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimerSystem.swift; sourceTree = "<group>"; };
 		16417E6975CB14A5EBA0401C /* RecipeJournalTimerWidget.appex */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = "wrapper.app-extension"; path = RecipeJournalTimerWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		1A0DEC00D161296731106106 /* RecipeJournal.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = RecipeJournal.entitlements; sourceTree = "<group>"; };
 		25F3470D17F5AF760A28809A /* BrowserViews.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BrowserViews.swift; sourceTree = "<group>"; };
 		4308E38554ECBD9E612F34E4 /* InfoPlist.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = InfoPlist.xcstrings; sourceTree = "<group>"; };
 		49A47BCA2CF147EC850D99EC /* Localizable.xcstrings */ = {isa = PBXFileReference; lastKnownFileType = text.json.xcstrings; path = Localizable.xcstrings; sourceTree = "<group>"; };
@@ -127,6 +128,7 @@
 				D0920EF37222961008E0789C /* Assets.xcassets */,
 				5DC16A45107BE783C204B0F4 /* Info.plist */,
 				4308E38554ECBD9E612F34E4 /* InfoPlist.xcstrings */,
+				1A0DEC00D161296731106106 /* RecipeJournal.entitlements */,
 			);
 			path = App;
 			sourceTree = "<group>";
@@ -409,6 +411,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/RecipeJournal.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",
@@ -438,6 +441,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_ENTITLEMENTS = App/RecipeJournal.entitlements;
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				FRAMEWORK_SEARCH_PATHS = (
 					"$(inherited)",

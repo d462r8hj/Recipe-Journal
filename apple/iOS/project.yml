@@ -53,6 +53,13 @@ targets:
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
         NSSupportsLiveActivities: true
+        # The app's own folder in iCloud Drive, visible in Files and Finder (needs the iCloud entitlement below).
+        # Container id = "iCloud." + bundle id; change it together with PRODUCT_BUNDLE_IDENTIFIER.
+        NSUbiquitousContainers:
+          iCloud.app.recipejournal.ios:
+            NSUbiquitousContainerIsDocumentScopePublic: true
+            NSUbiquitousContainerName: Recipe-Journal
+            NSUbiquitousContainerSupportedFolderLevels: Any
         NSCameraUsageDescription: "The camera scans recipe pages and shopping lists and takes recipe photos."
         LSSupportsOpeningDocumentsInPlace: false
         CFBundleDocumentTypes:
@@ -72,6 +79,15 @@ targets:
             UTTypeDescription: Cooklang recipe
             UTTypeConformsTo: [public.plain-text]
             UTTypeTagSpecification: { public.filename-extension: [cook] }
+    entitlements:
+      path: App/RecipeJournal.entitlements
+      properties:
+        # iCloud Documents: lets the app find or create its folder in iCloud Drive.
+        # Takes effect when signed with a developer team (Xcode › Signing & Capabilities);
+        # unsigned builds fall back to the folder picker.
+        com.apple.developer.icloud-container-identifiers: [iCloud.app.recipejournal.ios]
+        com.apple.developer.ubiquity-container-identifiers: [iCloud.app.recipejournal.ios]
+        com.apple.developer.icloud-services: [CloudDocuments]
     settings:
       base:
         PRODUCT_NAME: Recipe-Journal

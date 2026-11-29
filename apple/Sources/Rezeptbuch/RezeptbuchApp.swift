@@ -63,6 +63,8 @@ extension AppModel {
             drawerOpen = true
         } else if what == "folderpicker" {
             folderPickerShown = true
+        } else if what == "icloud" {
+            useICloud()
         } else if let s = AppSection(rawValue: what) {
             section = s
         }
