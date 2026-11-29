@@ -270,7 +270,7 @@ impl Model {
         if ui.button(format!("✏  {}", t("Bearbeiten"))).clicked() {
             self.edit(uid);
         }
-        if ui.button(format!("🛒  {}", t("Zur Einkaufsliste"))).clicked() {
+        if icon_button(ui, Icon::Cart, &t("Zur Einkaufsliste"), true).clicked() {
             self.add_to_groceries(&[uid.to_string()], 1.0);
         }
         let pinned = self.settings.pinned.iter().any(|p| p == uid);

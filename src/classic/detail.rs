@@ -248,7 +248,7 @@ impl Model {
                     })
                     .response
                     .on_hover_text(t("Menge anpassen"));
-                if tool_button(ui, &format!("🛒 {}", t("Zur Einkaufsliste")), &t("Zutaten auf die Einkaufsliste")).clicked() {
+                if icon_button(ui, Icon::Cart, &t("Zur Einkaufsliste"), true).on_hover_text(t("Zutaten auf die Einkaufsliste")).clicked() {
                     let f = self.factor;
                     self.add_to_groceries(&[uid.to_string()], f);
                 }

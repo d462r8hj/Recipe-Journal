@@ -55,7 +55,7 @@ impl Model {
             let can_delete = self.groceries.len() > 1;
             for l in &self.groceries {
                 let open = l.items.iter().filter(|i| !i.checked).count();
-                let r = nav_item(ui, "🛒", &l.name, Some(open), self.selected_list.as_ref() == Some(&l.id));
+                let r = nav_item(ui, "cart", &l.name, Some(open), self.selected_list.as_ref() == Some(&l.id));
                 if r.clicked() {
                     self.selected_list = Some(l.id.clone());
                 }
@@ -76,7 +76,7 @@ impl Model {
     pub fn grocery_items(&mut self, ui: &mut egui::Ui) {
         let p = pal(ui);
         let Some(li) = self.list_index() else {
-            empty_state(ui, "🛒", &t("Keine Liste"), &t("Lege links eine Einkaufsliste an."));
+            empty_state(ui, "cart", &t("Keine Liste"), &t("Lege links eine Einkaufsliste an."));
             return;
         };
         let list = self.groceries[li].clone();
@@ -94,7 +94,7 @@ impl Model {
             if ui.add_enabled(any_done, egui::Button::new(t("Erledigte entfernen"))).clicked() {
                 remove_done = true;
             }
-            if ui.button(format!("🏺 {}", t("In Vorratskammer"))).on_hover_text(t("Gekaufte Artikel in die Vorratskammer übernehmen")).clicked() {
+            if icon_button(ui, Icon::Shelf, &t("In Vorratskammer"), true).on_hover_text(t("Gekaufte Artikel in die Vorratskammer übernehmen")).clicked() {
                 to_pantry = true;
             }
             if ui.button(t("Liste aus Text …")).clicked() {
@@ -116,7 +116,7 @@ impl Model {
             });
         });
         if list.items.is_empty() {
-            empty_state(ui, "🛒", &t("Liste ist leer"), &t("Füge Artikel hinzu oder setze in einem Rezept „Zur Einkaufsliste“. Zutaten aus der Vorratskammer werden automatisch abgehakt."));
+            empty_state(ui, "cart", &t("Liste ist leer"), &t("Füge Artikel hinzu oder setze in einem Rezept „Zur Einkaufsliste“. Zutaten aus der Vorratskammer werden automatisch abgehakt."));
         } else {
             let other = t("Sonstiges");
             let mut groups: BTreeMap<String, Vec<GroceryItem>> = BTreeMap::new();
@@ -217,7 +217,7 @@ impl Model {
         aisles.dedup();
         egui::Frame::new().inner_margin(Margin::symmetric(8, 0)).show(ui, |ui| {
             for (key, icon, title, n) in [
-                ("Alle", "🏺", t("Alle Vorräte"), self.pantry.len()),
+                ("Alle", "shelf", t("Alle Vorräte"), self.pantry.len()),
                 ("Bald", "⚠", t("Läuft bald ab"), soon),
                 ("Leer", "○", t("Aufgebraucht"), empty),
             ] {
@@ -266,7 +266,7 @@ impl Model {
             .collect();
         ids.sort();
         if ids.is_empty() {
-            empty_state(ui, "🏺", &t("Keine Vorräte"), &t("Trage ein, was du zu Hause hast. Beim Übernehmen von Rezepten auf die Einkaufsliste wird Vorhandenes automatisch abgehakt."));
+            empty_state(ui, "shelf", &t("Keine Vorräte"), &t("Trage ein, was du zu Hause hast. Beim Übernehmen von Rezepten auf die Einkaufsliste wird Vorhandenes automatisch abgehakt."));
             return;
         }
         let mut changed = false;
@@ -284,19 +284,19 @@ impl Model {
                         let Some(i) = self.pantry.iter().position(|x| &x.id == id) else { continue };
                         let item = &mut self.pantry[i];
                         changed |= ui.checkbox(&mut item.in_stock, "").on_hover_text(t("Vorrätig")).changed();
-                        let name = ui.add(egui::TextEdit::singleline(&mut item.name).desired_width(180.0));
+                        let name = ui.add_sized([180.0, 24.0], egui::TextEdit::singleline(&mut item.name));
                         if name.lost_focus() {
                             item.aisle = core::aisle(&item.name);
                             changed = true;
                         }
-                        changed |= ui.add(egui::TextEdit::singleline(&mut item.quantity).desired_width(80.0)).lost_focus();
+                        changed |= ui.add_sized([80.0, 24.0], egui::TextEdit::singleline(&mut item.quantity)).lost_focus();
                         ui.label(RichText::new(i18n::aisle(&item.aisle)).color(p.muted));
                         ui.horizontal(|ui| {
                             let soon = parse_day(&item.expires).is_some_and(|d| d <= today + chrono::Duration::days(3));
-                            let r = ui.add(
+                            let r = ui.add_sized(
+                                [110.0, 24.0],
                                 egui::TextEdit::singleline(&mut item.expires)
                                     .hint_text(t("Datum (JJJJ-MM-TT)"))
-                                    .desired_width(110.0)
                                     .text_color_opt(soon.then_some(p.accent)),
                             );
                             changed |= r.lost_focus();
@@ -311,7 +311,7 @@ impl Model {
                             }
                         });
                         ui.horizontal(|ui| {
-                            if ui.small_button("🛒").on_hover_text(t("Auf die Einkaufsliste")).clicked() {
+                            if icon_button(ui, Icon::Cart, "", true).on_hover_text(t("Auf die Einkaufsliste")).clicked() {
                                 shop = Some(i);
                             }
                             if ui.small_button("🗑").on_hover_text(t("Löschen")).clicked() {
@@ -379,7 +379,7 @@ impl Model {
                 week += 1;
             }
             ui.add_space(8.0);
-            if ui.button(format!("🛒 {}", t("Woche zur Einkaufsliste"))).on_hover_text(t("Zutaten aller Gerichte dieser Woche auf die Einkaufsliste")).clicked() {
+            if icon_button(ui, Icon::Cart, &t("Woche zur Einkaufsliste"), true).on_hover_text(t("Zutaten aller Gerichte dieser Woche auf die Einkaufsliste")).clicked() {
                 shop_week = true;
             }
             ui.menu_button(format!("🍽 {}", t("Menü einplanen")), |ui| {
@@ -544,7 +544,7 @@ impl Model {
                 if accent_button(ui, &format!("+ {}", t("Rezept hinzufügen"))).clicked() {
                     add = true;
                 }
-                if ui.add_enabled(has, egui::Button::new(format!("🛒 {}", t("Zur Einkaufsliste")))).clicked() {
+                if icon_button(ui, Icon::Cart, &t("Zur Einkaufsliste"), has).clicked() {
                     shop = true;
                 }
                 if ui.add_enabled(has, egui::Button::new(format!("📅 {}", t("Heute einplanen")))).clicked() {

@@ -43,8 +43,8 @@ impl Section {
     pub fn icon(self) -> &'static str {
         match self {
             Section::Recipes => "📖",
-            Section::Groceries => "🛒",
-            Section::Pantry => "🏺",
+            Section::Groceries => "cart",
+            Section::Pantry => "shelf",
             Section::MealPlan => "📅",
             Section::Menus => "🍽",
             Section::Share => "⇅",

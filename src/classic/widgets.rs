@@ -90,7 +90,13 @@ pub fn nav_item(ui: &mut egui::Ui, icon: &str, label: &str, count: Option<usize>
     focus_ring(ui, &resp, rect);
     let fg = if selected { p.on_accent } else { p.text };
     let icon_col = if selected { p.on_accent } else { p.accent };
-    painter.text(rect.left_center() + Vec2::new(11.0, 0.0), Align2::CENTER_CENTER, icon, FontId::proportional(13.0), icon_col);
+    let icon_at = rect.left_center() + Vec2::new(11.0, 0.0);
+    match Icon::named(icon) {
+        Some(ic) => ic.paint(painter, egui::Rect::from_center_size(icon_at, Vec2::splat(15.0)), icon_col),
+        None => {
+            painter.text(icon_at, Align2::CENTER_CENTER, icon, FontId::proportional(13.0), icon_col);
+        }
+    }
     let mut job = egui::text::LayoutJob::simple_singleline(label.to_string(), FontId::proportional(14.0), fg);
     job.wrap = egui::text::TextWrapping::truncate_at_width(rect.width() - 64.0);
     let g = ui.painter().layout_job(job);
@@ -239,18 +245,21 @@ pub fn empty_state(ui: &mut egui::Ui, icon: &str, title: &str, message: &str) {
     let p = pal(ui);
     ui.vertical_centered(|ui| {
         ui.add_space((ui.available_height() * 0.22).max(24.0));
-        ui.label(RichText::new(icon).size(40.0).color(p.accent));
+        match Icon::named(icon) {
+            Some(ic) => {
+                let (rect, _) = ui.allocate_exact_size(Vec2::splat(44.0), Sense::hover());
+                ic.paint(ui.painter(), rect, p.accent);
+            }
+            None => {
+                ui.label(RichText::new(icon).size(40.0).color(p.accent));
+            }
+        }
         ui.add_space(6.0);
         ui.label(RichText::new(title).size(20.0).strong());
         ui.add_space(2.0);
         ui.set_max_width(ui.available_width().min(440.0));
         ui.add(egui::Label::new(RichText::new(message).color(p.muted)).wrap());
     });
-}
-
-/// Toolbar-style icon+text button with a tooltip.
-pub fn tool_button(ui: &mut egui::Ui, text: &str, tip: &str) -> Response {
-    ui.button(text).on_hover_text(tip)
 }
 
 /// A thin horizontal rule across the current width.
@@ -278,4 +287,75 @@ pub fn entry(ui: &mut egui::Ui, text: &mut String, hint: &str, width: f32) -> (R
     let r = ui.add(egui::TextEdit::singleline(text).hint_text(hint).desired_width(width).margin(Margin::symmetric(8, 5)));
     let enter = r.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
     (r, enter)
+}
+
+/// Icons drawn as lines (no emoji font has them in black and white): pass `"cart"` or
+/// `"shelf"` wherever an icon text is expected, or use [`icon_button`].
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Icon {
+    Cart,
+    Shelf,
+}
+
+impl Icon {
+    pub fn named(name: &str) -> Option<Icon> {
+        match name {
+            "cart" => Some(Icon::Cart),
+            "shelf" => Some(Icon::Shelf),
+            _ => None,
+        }
+    }
+
+    /// Draw the icon inside `rect` (square) in one colour.
+    pub fn paint(self, p: &egui::Painter, rect: egui::Rect, color: Color32) {
+        let s = rect.width().min(rect.height());
+        let o = rect.center() - Vec2::splat(s / 2.0);
+        let at = |x: f32, y: f32| o + Vec2::new(x * s, y * s);
+        let stroke = Stroke::new((s * 0.09).max(1.2), color);
+        match self {
+            Icon::Cart => {
+                // handle, frame and basket
+                p.add(egui::Shape::line(vec![at(0.04, 0.16), at(0.2, 0.16), at(0.34, 0.66), at(0.84, 0.66)], stroke));
+                p.add(egui::Shape::closed_line(vec![at(0.24, 0.3), at(0.94, 0.3), at(0.85, 0.54), at(0.3, 0.54)], stroke));
+                p.circle_filled(at(0.4, 0.84), s * 0.08, color);
+                p.circle_filled(at(0.78, 0.84), s * 0.08, color);
+            }
+            Icon::Shelf => {
+                // two sides, three boards, jars and boxes on the boards
+                p.line_segment([at(0.1, 0.06), at(0.1, 0.96)], stroke);
+                p.line_segment([at(0.9, 0.06), at(0.9, 0.96)], stroke);
+                for y in [0.1, 0.52, 0.92] {
+                    p.line_segment([at(0.06, y), at(0.94, y)], stroke);
+                }
+                let fill = |x0: f32, y0: f32, x1: f32, y1: f32| {
+                    p.rect_filled(egui::Rect::from_min_max(at(x0, y0), at(x1, y1)), CornerRadius::same((s * 0.04) as u8), color);
+                };
+                fill(0.2, 0.26, 0.36, 0.47);
+                fill(0.44, 0.33, 0.62, 0.47);
+                fill(0.68, 0.22, 0.8, 0.47);
+                fill(0.2, 0.7, 0.44, 0.87);
+                fill(0.54, 0.62, 0.72, 0.87);
+            }
+        }
+    }
+}
+
+/// A button with a drawn icon in front of the text (text may be empty for an icon-only button).
+pub fn icon_button(ui: &mut egui::Ui, icon: Icon, text: &str, enabled: bool) -> Response {
+    let size = ui.text_style_height(&egui::TextStyle::Button);
+    let label = if text.is_empty() { "    ".to_string() } else { format!("      {text}") };
+    let resp = ui.add_enabled(enabled, egui::Button::new(label));
+    let visuals = ui.style().interact(&resp);
+    let color = if enabled { visuals.text_color() } else { ui.visuals().weak_text_color() };
+    let pad = ui.spacing().button_padding.x;
+    let r = egui::Rect::from_min_size(egui::pos2(resp.rect.left() + pad, resp.rect.center().y - size / 2.0), Vec2::splat(size));
+    icon.paint(ui.painter(), r, color);
+    if text.is_empty() {
+        let name = match icon {
+            Icon::Cart => t("Einkaufsliste"),
+            Icon::Shelf => t("Vorratskammer"),
+        };
+        resp.widget_info(|| WidgetInfo::labeled(Role::Button, enabled, &name));
+    }
+    resp
 }
