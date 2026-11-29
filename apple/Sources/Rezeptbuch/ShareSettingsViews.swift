@@ -261,34 +261,61 @@ struct OnboardingView: View {
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        VStack(spacing: 16) {
-            AppIconView().frame(width: 96, height: 96)
-            Text("Willkommen im Rezeptbuch").font(.largeTitle.weight(.bold))
-            Text("Wo sollen deine Rezepte liegen? Jedes Rezept wird offen als schema.org-JSON gespeichert (kompatibel mit Nextcloud Kochbuch, Mealie, Tandoor) und über deinen Speicher mit all deinen Geräten synchronisiert. Paprika-Dateien kannst du jederzeit importieren.")
-                .multilineTextAlignment(.center).foregroundStyle(.secondary).frame(maxWidth: 440)
-            GlassEffectContainer(spacing: 12) {
-                VStack(spacing: 12) {
-                    Button { model.useICloud() } label: {
-                        Label("iCloud Drive verwenden", systemImage: "icloud").frame(width: 280)
+        ScrollView {
+            VStack(spacing: 16) {
+                AppIconView().frame(width: 88, height: 88)
+                Text("Willkommen im Rezeptbuch")
+                    .font(.largeTitle.weight(.bold))
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Wo sollen deine Rezepte liegen? Jedes Rezept wird offen als schema.org-JSON gespeichert (kompatibel mit Nextcloud Kochbuch, Mealie, Tandoor) und über deinen Speicher mit all deinen Geräten synchronisiert. Paprika-Dateien kannst du jederzeit importieren.")
+                    .multilineTextAlignment(.center)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                GlassEffectContainer(spacing: 12) {
+                    VStack(spacing: 12) {
+                        Button { model.useICloud() } label: {
+                            Label("iCloud Drive verwenden", systemImage: "icloud").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glassProminent)
+                        // iPhone/iPad: the system picker shows iCloud Drive itself whenever it is available
+                        .disabled(Platform.isMac && !model.iCloudAvailableHere)
+                        Button { model.pickCookbookFolder() } label: {
+                            Label("Anderen Ordner wählen …", systemImage: "folder").frame(maxWidth: .infinity)
+                        }
+                        .buttonStyle(.glass)
                     }
-                    .buttonStyle(.glassProminent)
-                    .disabled(!model.iCloudAvailableHere)
-                    Button { model.pickCookbookFolder() } label: {
-                        Label("Anderen Ordner wählen …", systemImage: "folder").frame(width: 280)
-                    }
-                    .buttonStyle(.glass)
+                    .controlSize(.extraLarge)
                 }
-                .controlSize(.extraLarge)
+                .frame(maxWidth: 320)
+                .padding(.top, 6)
+                Text(model.iCloudAvailableHere
+                     ? (Platform.isMac ? "Ordner „Rezepte“ in iCloud Drive" : "Wähle in iCloud Drive einen Ordner, z. B. „Rezepte“ – denselben wie auf deinem Mac.")
+                     : "iCloud Drive ist auf diesem Gerät nicht eingeschaltet")
+                    .font(.caption).foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text("Auch Nextcloud, Syncthing, Dropbox, OneDrive, ein Netzlaufwerk oder ein Git-Ordner funktionieren.")
+                    .font(.caption).foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Button("Erst mit Beispielrezepten ausprobieren") { model.tryWithSamples() }
+                    .buttonStyle(.borderless)
+                    .padding(.top, 8)
+                Text("Nichts wird gespeichert – den Speicherort kannst du später in den Einstellungen wählen.")
+                    .font(.caption2).foregroundStyle(.tertiary)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            Text(model.iCloudAvailableHere
-                 ? (Platform.isMac ? "Ordner „Rezepte“ in iCloud Drive" : "Wähle in iCloud Drive einen Ordner, z. B. „Rezepte“ – denselben wie auf deinem Mac.")
-                 : "iCloud Drive ist auf diesem Gerät nicht eingeschaltet")
-                .font(.caption).foregroundStyle(.secondary)
-            Text("Auch Nextcloud, Syncthing, Dropbox, OneDrive, ein Netzlaufwerk oder ein Git-Ordner funktionieren.")
-                .font(.caption).foregroundStyle(.tertiary)
+            .padding(.horizontal, 24)
+            .padding(.vertical, 40)
+            .frame(maxWidth: 520)
+            .frame(maxWidth: .infinity)
         }
-        .padding(40)
-        .frame(width: 560)
+        .scrollBounceBehavior(.basedOnSize)
+        #if os(macOS)
+        .frame(minWidth: 560, minHeight: 520)
+        #endif
     }
 }
 

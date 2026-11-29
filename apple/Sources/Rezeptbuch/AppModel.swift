@@ -200,6 +200,13 @@ final class AppModel {
 
     /// Mac: the "Rezepte" folder in iCloud Drive. iPhone/iPad: the system folder picker
     /// opens (choose or create a folder in iCloud Drive) – the same folder syncs everywhere.
+    /// Look around with the sample cookbook (kept in memory, nothing is written).
+    func tryWithSamples() {
+        status = (try? Core.decode(CoreStatus.self, ["cmd": "open_demo"])) ?? status
+        needsOnboarding = false
+        reloadAll()
+    }
+
     func useICloud() {
         #if os(macOS)
         if let d = status.defaultIcloud { openCookbook(d, copy: status.demo == true ? false : status.open) }

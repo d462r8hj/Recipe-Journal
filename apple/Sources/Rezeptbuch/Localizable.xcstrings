@@ -1431,6 +1431,22 @@
         }
       }
     },
+    "Erst mit Beispielrezepten ausprobieren": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Erst mit Beispielrezepten ausprobieren"
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Try It First with Sample Recipes"
+          }
+        }
+      }
+    },
     "Erstelle mit + ein neues Rezept, scanne eines aus einem Foto oder importiere Dateien.": {
       "localizations": {
         "de": {
@@ -3219,6 +3235,22 @@
           "stringUnit": {
             "state": "translated",
             "value": "Nothing planned"
+          }
+        }
+      }
+    },
+    "Nichts wird gespeichert – den Speicherort kannst du später in den Einstellungen wählen.": {
+      "localizations": {
+        "de": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nichts wird gespeichert – den Speicherort kannst du später in den Einstellungen wählen."
+          }
+        },
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "Nothing is saved – you can choose where to store recipes later in Settings."
           }
         }
       }

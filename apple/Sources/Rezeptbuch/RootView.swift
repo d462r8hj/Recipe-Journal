@@ -12,11 +12,16 @@ struct RootView: View {
 
     var body: some View {
         Group {
-            #if os(iOS)
-            if sizeClass == .compact { PhoneRootView() } else { MainView() }
-            #else
-            MainView()
-            #endif
+            if model.needsOnboarding && !model.screenshotMode {
+                // A full page, not a sheet: the folder picker must be able to open on top of it.
+                OnboardingView()
+            } else {
+                #if os(iOS)
+                if sizeClass == .compact { PhoneRootView() } else { MainView() }
+                #else
+                MainView()
+                #endif
+            }
         }
         .modifier(AppChrome())
         // Files opened from the Files app, AirDrop or Mail (.paprikarecipes, .json, .cook …)
@@ -40,10 +45,6 @@ struct AppChrome: ViewModifier {
         content
             .sheet(item: $model.editing) { r in
                 RecipeEditor(draft: r).environment(model)
-            }
-            .sheet(isPresented: Binding(get: { model.needsOnboarding && !model.screenshotMode },
-                                        set: { model.needsOnboarding = $0 })) {
-                OnboardingView().environment(model).interactiveDismissDisabled()
             }
             .overlay(alignment: .bottom) {
                 if let t = model.toast {

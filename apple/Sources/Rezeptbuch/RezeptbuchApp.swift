@@ -61,6 +61,8 @@ extension AppModel {
             }
         } else if what == "drawer" {
             drawerOpen = true
+        } else if what == "folderpicker" {
+            folderPickerShown = true
         } else if let s = AppSection(rawValue: what) {
             section = s
         }
