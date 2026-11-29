@@ -1,12 +1,14 @@
 # Recipe-Journal
 
-A recipe manager for Mac, iPad and iPhone – a native SwiftUI interface with Liquid Glass on top of a
-platform-independent Rust core. Available in English and German (German name: “Rezeptbuch”).
+A recipe manager for Mac, iPad, iPhone and Linux – a native SwiftUI interface with Liquid Glass on the
+Apple devices and a pure-Rust desktop app (egui) on Linux, both on top of the same platform-independent
+Rust core. Available in English and German (German name: “Rezeptbuch”).
 
 - Recipes stored in open formats (schema.org JSON in the Nextcloud Cookbook layout, Markdown, Cooklang)
 - Import of Paprika files (`.paprikarecipes`, `.paprikarecipe`), JSON, HTML pages and SQLite databases – including whole folders
 - Store your cookbook wherever you like: iCloud Drive, Nextcloud, Syncthing, Dropbox, OneDrive, a network drive or Git
 - Shopping lists, pantry, meal planner, menus, cooking mode with timers, built-in browser with recipe import
+  (Linux: paste a web address or copied text; timer notifications through the desktop)
 - iPhone/iPad: timers as Live Activities (Lock Screen, Dynamic Island) with a notification when they finish,
   scan recipes and shopping lists with the camera (on-device text recognition), extract recipes from copied text
 - Sync via iCloud Drive: choose the same folder on every device
@@ -41,8 +43,16 @@ scripts/make-release.sh 0.4.0-alpha.1      # DMG + IPA + checksums in target/rel
 scripts/publish-release.sh 0.4.0-alpha.1   # GitHub pre-release with those files (needs gh with write access)
 ```
 
-Requirements: Rust, Xcode 26 or newer (macOS/iOS 26+). Windows/Linux: see [PORTING.md](PORTING.md)
-and [BACKLOG.md](BACKLOG.md).
+Linux (GNOME, KDE; Wayland and X11):
+
+```sh
+cargo run                         # opens the desktop app
+scripts/install-linux.sh          # menu entry, icon and file types in ~/.local
+scripts/build-flatpak.sh          # Flatpak bundle in target/release-files/
+```
+
+Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. Linux needs no GTK; details and
+Windows in [PORTING.md](PORTING.md) and [BACKLOG.md](BACKLOG.md).
 
 ## License
 

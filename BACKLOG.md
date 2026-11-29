@@ -1,25 +1,30 @@
 # Backlog – Recipe-Journal
 
-As of: 28 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS)
+As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0-alpha.1 (Linux, branch `linux-build`)
 
 ## Open
 
 ### P1 · Windows build
 - **Requirement:** Recipe-Journal runs on Windows with a Windows-style interface (target: WinUI 3)
   on top of the existing Rust core (`core/`, C interface `rb_call`).
-- **Today:** On Windows only the egui interim window (`src/classic/`) starts, which can do much less than
-  the SwiftUI app.
+- **Today:** The egui app from the Linux build (`src/classic/`) is the starting point; it has all
+  features but is untested on Windows (no notifications or colour-scheme detection there yet,
+  no package).
 - **Done when:** an installable package (MSIX or installer) is part of the release; recipes, import/export,
   shopping list, meal planner, timers and synced folders (OneDrive, iCloud for Windows, Nextcloud) work;
   English/German; keyboard, screen reader, high DPI and light/dark mode are tested.
 - **Open decision:** extend egui vs. WinUI 3 (`windows-reactor` in Rust or C#) – see the analysis below.
 
-### P1 · Linux build
-- **Requirement:** Recipe-Journal runs on Linux (GNOME and KDE) on the same Rust core.
-- **Today:** egui interim window; no package.
-- **Done when:** a package (Flatpak or AppImage) is part of the release; same features as on Windows;
-  file associations for `.paprikarecipes`, `.cook`, `.json`; timer notifications through the desktop.
-- **Open decision:** extend egui vs. GTK 4/libadwaita vs. Kirigami – mind the license question (see below).
+### P1 · Linux build – done in 0.5.0-alpha.1 (branch `linux-build`)
+- **Decision:** extend egui (pure Rust, no GTK/libadwaita/Qt).
+- **Done:** full desktop app in `src/classic/` on `rezeptbuch_core::call`; Flatpak manifest and
+  bundle script, AppImage script, `.desktop`, icon, MIME types and file associations for
+  `.paprikarecipes`, `.paprikarecipe`, `.cook`, `.json`; timer notifications through the desktop;
+  English/German, light/dark from the desktop, keyboard shortcuts, AccessKit; Linux step in
+  `scripts/make-release.sh`. See PORTING.md › Linux.
+- **Still to test by hand:** Orca screen reader walk-through, KDE Plasma (developed on a Wayland
+  tiling desktop), an X11 session, a real Nextcloud/Syncthing folder shared with a second device,
+  fractional scaling.
 
 ### P2 · Sync with Nextcloud Cookbook
 - **Requirement:** Recipes stay in sync with the [Nextcloud Cookbook](https://apps.nextcloud.com/apps/cookbook)
@@ -50,7 +55,9 @@ As of: 28 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS)
 - Meal planner with day/week/month views like the original.
 - Mac recipe page: ingredient column on the left like the original.
 - iOS release via TestFlight (Apple developer account, signing; notarization of the Mac DMG).
-- Web import without a built-in browser (“paste URL and import”) for Windows/Linux.
+- Web import without a built-in browser (“paste URL and import”): done for Linux (egui), Windows gets it with the same code.
+- Linux: Flathub submission (needs `cargo-sources.json` from flatpak-cargo-generator instead of the vendored folder).
+- Linux: scanning a recipe from a photo (no on-device text recognition yet; “paste text” works).
 
 ---
 

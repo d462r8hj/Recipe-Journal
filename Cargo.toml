@@ -4,26 +4,36 @@ resolver = "2"
 
 [package]
 name = "rezeptbuch"
-version = "0.2.0"
+version = "0.5.0"
 edition = "2021"
 build = "build.rs"
+description = "Recipe manager with open file formats, shopping lists, meal planner and cooking mode"
+license = "MIT"
 
 # `cargo build` on macOS also builds the native SwiftUI app (macos/) against
 # the core library; the `rezeptbuch` binary then starts it.
-# On Windows and Linux the binary shows the interim egui window until the
-# native WinUI 3 / GTK 4 front ends are added (see PORTING.md).
+# On Linux (and later Windows) the binary is the egui desktop app in src/classic/
+# (see PORTING.md).
 
 [dependencies]
 rezeptbuch-core = { path = "core" }
 eframe = "0.37"
-egui = "0.37"
+# bundled black-and-white emoji instead of the colourful system emoji font
+egui = { version = "0.37", features = ["monochrome_emoji_fonts"] }
 winit = "0.30"
 serde = { version = "1", features = ["derive"] }
 serde_json = { version = "1", features = ["preserve_order"] }
 rfd = "0.18"
-image = { version = "0.25", default-features = false, features = ["png", "jpeg"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
 base64 = "0.22"
 chrono = "0.4"
+# "Paste URL and import": fetch the page, the core finds the recipe (parse_web)
+ureq = "3"
+sys-locale = "0.3"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+# desktop notifications and the system colour scheme (freedesktop D-Bus, pure Rust)
+zbus = { version = "5.19", default-features = false, features = ["async-io", "blocking-api"] }
 
 [profile.dev]
 opt-level = 1

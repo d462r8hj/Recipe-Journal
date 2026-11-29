@@ -1,205 +1,203 @@
-//! Recipe detail view, empty state and the two dialogs (storage, delete).
+//! The recipe page: photo and facts, scaled ingredients to tick off, numbered steps with
+//! timer buttons, notes. Recipes in the trash show restore / delete instead.
 
-use eframe::egui::{self, Align, Align2, Color32, CornerRadius, FontId, Layout, Margin, RichText, Sense, Stroke, Vec2};
+use eframe::egui::{self, Align2, CornerRadius, FontId, Margin, RichText, Sense, Vec2};
 
-use super::app::{Action, App};
-use rezeptbuch_core::library;
+use super::core::EXPORT_FORMATS;
+use super::i18n::{t, tf};
+use super::model::{factor_label, IngLine, Model, ViewMode};
+use super::theme::pal;
 use super::widgets::*;
 
-fn empty_state(ui: &mut egui::Ui, library_empty: bool, actions: &mut Vec<Action>) {
-    ui.vertical_centered(|ui| {
-        ui.add_space((ui.available_height() * 0.28).max(30.0));
-        logo(ui, 48.0);
-        ui.add_space(10.0);
-        if library_empty {
-            ui.label(RichText::new("Noch keine Rezepte").size(20.0).strong());
-            ui.label(
-                RichText::new(
-                    "Importiere Rezepte (offene Formate oder Paprika) oder lege dein erstes Rezept an.\n\
-                     Du kannst Dateien auch einfach ins Fenster ziehen.",
-                )
-                .color(MUTED),
-            );
-            ui.add_space(12.0);
-            if ui.button("⬇  Importieren …").clicked() {
-                actions.push(Action::Import);
-            }
-            if accent_button(ui, "+  Neues Rezept").clicked() {
-                actions.push(Action::New);
-            }
-        } else {
-            ui.label(RichText::new("Wähle links ein Rezept aus").size(17.0).color(MUTED));
-        }
-    });
-}
+pub const FACTORS: [f64; 6] = [0.5, 1.0, 1.5, 2.0, 3.0, 4.0];
 
-impl App {
-    pub(crate) fn detail(&mut self, ui: &mut egui::Ui) {
-        let App { lib, photos, selected, checked, actions, .. } = self;
-        let Some(lib) = lib.as_ref() else { return };
-        let Some(r) = selected.as_deref().and_then(|u| lib.get(u)) else {
-            empty_state(ui, lib.entries.is_empty(), actions);
+impl Model {
+    pub fn recipe_detail(&mut self, ui: &mut egui::Ui) {
+        let Some(uid) = self.selected.clone() else {
+            if self.recipes.is_empty() {
+                empty_state(ui, "📖", &t("Keine Rezepte"), &t("Füge Rezepte hinzu: neues Rezept, Import von Dateien, eine Webseite oder kopierter Text."));
+            } else {
+                empty_state(ui, "📖", &t("Rezept wählen"), &t("Wähle links ein Rezept aus"));
+            }
             return;
         };
-        let uid = r.uid.clone();
-        egui::ScrollArea::vertical().id_salt("detail_scroll").auto_shrink([false, false]).show(ui, |ui| {
-            egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 14, bottom: 28 }).show(ui, |ui| {
-                ui.set_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.button("🗑  Löschen").clicked() {
-                            actions.push(Action::AskDelete(uid.clone()));
-                        }
-                        if ui.button("⬆  Exportieren").clicked() {
-                            actions.push(Action::Export(vec![uid.clone()]));
-                        }
-                        if ui.button("✏  Bearbeiten").clicked() {
-                            actions.push(Action::Edit(uid.clone()));
-                        }
-                    });
-                });
-                ui.add_space(8.0);
-                // Header: photo + title block
-                ui.horizontal_top(|ui| {
-                    let tex = photo_texture(photos, ui.ctx(), r);
-                    let size = if tex.is_some() { Vec2::new(220.0, 165.0) } else { Vec2::new(128.0, 128.0) };
+        if self.in_trash(&uid) {
+            self.trash_detail(ui, &uid);
+            return;
+        }
+        self.ensure_detail();
+        if self.detail.is_none() {
+            empty_state(ui, "❓", &t("Rezept nicht gefunden"), &t("Es wurde vielleicht auf einem anderen Gerät gelöscht."));
+            return;
+        }
+        let ctx = ui.ctx().clone();
+        self.detail_toolbar(ui, &uid);
+        rule(ui);
+        let p = pal(ui);
+        let s = self.summary(&uid).cloned().unwrap_or_default();
+        let tex = self.photos.get(&ctx, &s.uid, &s.photo_key, s.has_photo);
+        let mut rate = None;
+        let mut fav = false;
+        let mut timer = None;
+        egui::ScrollArea::vertical().id_salt(("detail", &uid)).auto_shrink([false, false]).show(ui, |ui| {
+            egui::Frame::new().inner_margin(Margin { left: 28, right: 28, top: 18, bottom: 28 }).show(ui, |ui| {
+                ui.set_max_width(ui.available_width().min(1000.0));
+                ui.set_width(ui.available_width().min(1000.0));
+                let d = self.detail.as_ref().unwrap();
+                let r = &d.recipe;
+                // narrow window: photo above the title, so the name doesn't break mid-word
+                let header_layout = if ui.available_width() < 560.0 {
+                    egui::Layout::top_down(egui::Align::Min)
+                } else {
+                    egui::Layout::left_to_right(egui::Align::Min)
+                };
+                ui.with_layout(header_layout, |ui| {
+                    let size = if tex.is_some() { Vec2::new(250.0, 188.0) } else { Vec2::new(140.0, 140.0) };
                     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
-                    paint_photo(ui, rect, tex.as_ref(), r, 12, 54.0);
-                    ui.add_space(14.0);
+                    paint_photo(ui, rect, tex.as_ref(), &r.name, 14, 58.0);
+                    ui.add_space(16.0);
                     ui.vertical(|ui| {
                         ui.set_width(ui.available_width());
-                        ui.add(egui::Label::new(RichText::new(r.display_name()).size(27.0).strong()).wrap());
+                        ui.add(egui::Label::new(RichText::new(&r.name).size(28.0).strong()).wrap().selectable(true));
                         ui.add_space(2.0);
                         ui.horizontal(|ui| {
-                            if let Some(n) = stars(ui, r.rating, 19.0) {
-                                actions.push(Action::SetRating(uid.clone(), if n == r.rating { 0 } else { n }));
+                            if let Some(n) = stars(ui, r.rating, 19.0, true) {
+                                rate = Some(if n == r.rating { 0 } else { n });
                             }
                             ui.add_space(10.0);
-                            let heart = RichText::new(if r.on_favorites { "♥ Favorit" } else { "♡ Favorit" })
-                                .size(14.0)
-                                .color(if r.on_favorites { ACCENT } else { MUTED });
+                            let heart = RichText::new(format!("{} {}", if r.on_favorites { "♥" } else { "♡" }, t("Favorit")))
+                                .color(if r.on_favorites { p.accent } else { p.muted });
                             if ui.add(egui::Button::new(heart).frame(false)).clicked() {
-                                actions.push(Action::ToggleFavorite(uid.clone()));
+                                fav = true;
                             }
                         });
-                        ui.add_space(4.0);
                         if !r.categories.is_empty() {
                             ui.horizontal_wrapped(|ui| {
                                 for c in &r.categories {
-                                    chip(ui, c, ACCENT_SOFT, ACCENT);
+                                    chip(ui, c);
                                 }
                             });
                         }
-                        let meta: Vec<(&str, &str)> = [
-                            ("Portionen", r.servings.as_str()),
-                            ("Vorbereitung", r.prep_time.as_str()),
-                            ("Kochzeit", r.cook_time.as_str()),
-                            ("Gesamt", r.total_time.as_str()),
-                            ("Schwierigkeit", r.difficulty.as_str()),
+                        let meta: Vec<(&str, String)> = [
+                            ("Portionen", r.servings.clone()),
+                            ("Vorbereitung", r.prep_time.clone()),
+                            ("Kochzeit", r.cook_time.clone()),
+                            ("Gesamt", r.total_time.clone()),
+                            ("Schwierigkeit", r.difficulty.clone()),
                         ]
                         .into_iter()
                         .filter(|(_, v)| !v.trim().is_empty())
                         .collect();
                         if !meta.is_empty() {
                             ui.add_space(4.0);
-                            ui.horizontal_wrapped(|ui| {
-                                for (k, v) in meta {
-                                    // one widget per pair, so label and value wrap together
-                                    let mut job = egui::text::LayoutJob::default();
-                                    job.append(k, 0.0, egui::TextFormat::simple(FontId::proportional(12.0), MUTED));
-                                    job.append(v.trim(), 6.0, egui::TextFormat::simple(FontId::proportional(13.5), TEXT));
-                                    ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
-                                    ui.add_space(10.0);
-                                }
+                            egui::Frame::new().fill(p.card).corner_radius(CornerRadius::same(12)).inner_margin(Margin::symmetric(14, 8)).show(ui, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    ui.spacing_mut().item_spacing.x = 18.0;
+                                    for (k, v) in meta {
+                                        let v = if k == "Portionen" && d.factor != 1.0 { format!("{} × {}", v.trim(), factor_label(d.factor)) } else { v.trim().to_string() };
+                                        let mut job = egui::text::LayoutJob::default();
+                                        job.append(&format!("{}\n", t(k)), 0.0, egui::TextFormat::simple(FontId::proportional(11.5), p.muted));
+                                        job.append(&v, 0.0, egui::TextFormat::simple(FontId::proportional(13.5), p.text));
+                                        ui.add(egui::Label::new(job).wrap_mode(egui::TextWrapMode::Extend));
+                                    }
+                                });
                             });
                         }
                         if !r.source.trim().is_empty() || !r.source_url.trim().is_empty() {
                             ui.horizontal(|ui| {
-                                ui.label(RichText::new("Quelle").size(12.0).color(MUTED));
+                                ui.label(RichText::new(t("Quelle")).size(12.5).color(p.muted));
                                 let text = if r.source.trim().is_empty() { r.source_url.trim() } else { r.source.trim() };
-                                if r.source_url.trim().is_empty() {
-                                    ui.label(RichText::new(text).size(13.0));
-                                } else {
+                                if r.source_url.trim().starts_with("http") {
                                     ui.hyperlink_to(RichText::new(text).size(13.0), r.source_url.trim());
+                                } else {
+                                    ui.label(RichText::new(text).size(13.0));
                                 }
                             });
                         }
                     });
                 });
-                ui.add_space(18.0);
-                let y = ui.cursor().top();
-                ui.painter().hline(ui.max_rect().x_range(), y, Stroke::new(1.0, LINE));
                 ui.add_space(16.0);
+                rule(ui);
+                ui.add_space(14.0);
 
-                let wide = ui.available_width() > 600.0;
-                let mut ingredients = |ui: &mut egui::Ui| {
-                    section_title(ui, "Zutaten");
-                    if r.ingredients.trim().is_empty() {
-                        ui.label(RichText::new("Keine Zutaten eingetragen").color(MUTED));
+                let checked = &mut self.checked;
+                let ingredients = |ui: &mut egui::Ui, checked: &mut std::collections::HashSet<usize>| {
+                    ui.horizontal(|ui| {
+                        section_title(ui, &t("Zutaten"));
+                        if d.factor != 1.0 {
+                            chip(ui, &factor_label(d.factor));
+                        }
+                    });
+                    if d.ingredients.is_empty() || r.ingredients.trim().is_empty() {
+                        muted(ui, t("Keine Zutaten eingetragen"));
                     }
-                    for (idx, line) in r.ingredients.lines().enumerate() {
-                        let line = line.trim();
-                        if line.is_empty() {
-                            ui.add_space(6.0);
-                            continue;
-                        }
-                        if is_heading(line) {
-                            ui.add_space(4.0);
-                            ui.label(RichText::new(line.trim_end_matches(':')).strong().color(ACCENT));
-                            continue;
-                        }
-                        let key = (uid.clone(), idx);
-                        let done = checked.contains(&key);
-                        if ingredient_row(ui, line, done).clicked() {
-                            if done {
-                                checked.remove(&key);
-                            } else {
-                                checked.insert(key);
+                    for (i, line) in d.ingredients.iter().enumerate() {
+                        match line {
+                            IngLine::Gap => ui.add_space(5.0),
+                            IngLine::Heading(h) => {
+                                ui.add_space(4.0);
+                                ui.label(RichText::new(h).strong().color(p.accent));
+                            }
+                            IngLine::Item { qty, rest } => {
+                                let done = checked.contains(&i);
+                                if ingredient_row(ui, qty, rest, done, 15.0).clicked() {
+                                    if done {
+                                        checked.remove(&i);
+                                    } else {
+                                        checked.insert(i);
+                                    }
+                                }
                             }
                         }
                     }
                 };
-                let directions = |ui: &mut egui::Ui| {
-                    section_title(ui, "Zubereitung");
-                    if r.directions.trim().is_empty() {
-                        ui.label(RichText::new("Keine Zubereitung eingetragen").color(MUTED));
+                let mut directions = |ui: &mut egui::Ui| {
+                    section_title(ui, &t("Zubereitung"));
+                    if d.steps.is_empty() {
+                        muted(ui, t("Keine Zubereitung eingetragen"));
                     }
-                    let mut step = 0;
-                    for para in r.directions.lines().map(str::trim).filter(|l| !l.is_empty()) {
-                        if is_heading(para) {
+                    for (step, hints) in &d.steps {
+                        if step.heading {
                             ui.add_space(4.0);
-                            ui.label(RichText::new(para.trim_end_matches(':')).strong().color(ACCENT));
+                            ui.label(RichText::new(&step.text).strong().color(p.accent));
                             continue;
                         }
-                        step += 1;
-                        let text = strip_step_number(para);
                         ui.horizontal_top(|ui| {
-                            let (rect, _) = ui.allocate_exact_size(Vec2::splat(24.0), Sense::hover());
-                            ui.painter().circle_filled(rect.center(), 11.5, ACCENT_SOFT);
-                            ui.painter().text(rect.center(), Align2::CENTER_CENTER, step.to_string(), FontId::proportional(12.5), ACCENT);
+                            let (rect, _) = ui.allocate_exact_size(Vec2::splat(26.0), Sense::hover());
+                            ui.painter().circle_filled(rect.center(), 12.5, p.accent_soft);
+                            ui.painter().text(rect.center(), Align2::CENTER_CENTER, step.number.to_string(), FontId::proportional(12.5), p.accent);
                             ui.add_space(4.0);
-                            ui.add(egui::Label::new(RichText::new(text).size(15.0)).wrap());
+                            ui.vertical(|ui| {
+                                ui.add(egui::Label::new(RichText::new(&step.text).size(15.0)).wrap().selectable(true));
+                                if !hints.is_empty() {
+                                    ui.horizontal_wrapped(|ui| {
+                                        for h in hints {
+                                            if ui.small_button(format!("⏱ {}", h.label)).on_hover_text(t("Timer starten")).clicked() {
+                                                timer = Some((tf("%@: Schritt %lld", &[&r.name, &step.number]), h.seconds));
+                                            }
+                                        }
+                                    });
+                                }
+                            });
                         });
                         ui.add_space(10.0);
                     }
                 };
-                if wide {
+                if ui.available_width() > 720.0 {
                     ui.horizontal_top(|ui| {
-                        let total = ui.available_width();
-                        let left_w = (total * 0.36).clamp(210.0, 360.0);
                         ui.vertical(|ui| {
-                            ui.set_width(left_w);
-                            ingredients(ui);
+                            ui.set_width(300.0);
+                            ingredients(ui, checked);
                         });
-                        ui.add_space(24.0);
+                        ui.add_space(30.0);
                         ui.vertical(|ui| {
                             ui.set_width(ui.available_width());
                             directions(ui);
                         });
                     });
                 } else {
-                    ingredients(ui);
-                    ui.add_space(16.0);
+                    ingredients(ui, checked);
+                    ui.add_space(18.0);
                     directions(ui);
                 }
                 for (title, text) in [("Notizen", &r.notes), ("Nährwerte", &r.nutritional_info)] {
@@ -207,135 +205,102 @@ impl App {
                         continue;
                     }
                     ui.add_space(16.0);
-                    egui::Frame::new()
-                        .fill(CARD)
-                        .corner_radius(CornerRadius::same(10))
-                        .inner_margin(Margin::same(14))
-                        .show(ui, |ui| {
-                            ui.set_width(ui.available_width());
-                            ui.label(RichText::new(title).strong().size(15.0));
-                            ui.add_space(2.0);
-                            ui.add(egui::Label::new(RichText::new(text.trim()).size(14.0)).wrap());
-                        });
+                    card(ui, false, |ui| {
+                        ui.set_width(ui.available_width());
+                        ui.label(RichText::new(t(title)).strong().size(15.0));
+                        ui.add(egui::Label::new(RichText::new(text.trim()).size(14.0)).wrap().selectable(true));
+                    });
                 }
                 if !r.created.is_empty() {
                     ui.add_space(14.0);
-                    ui.label(RichText::new(format!("Angelegt am {}", format_date(&r.created))).small().color(MUTED));
+                    small_muted(ui, tf("Angelegt am %@", &[&format_date(&r.created)]));
                 }
             });
         });
+        if let Some(n) = rate {
+            self.set_rating(&uid, n);
+        }
+        if fav {
+            self.toggle_favorite(&uid);
+        }
+        if let Some((label, secs)) = timer {
+            self.timers.start(label, secs);
+        }
     }
 
-    pub(crate) fn storage_dialog(&mut self, ctx: &egui::Context) {
-        let Some(lib) = self.lib.as_ref() else { return };
-        let dir = lib.dir.clone();
-        let count = lib.entries.len();
-        let pending = lib.pending_cloud;
-        let errors = lib.errors.clone();
-        let icloud = library::default_icloud_dir();
-        let resp = egui::Modal::new(egui::Id::unique("storage")).show(ctx, |ui| {
-            ui.set_width(440.0);
-            ui.label(RichText::new("Speicherort").size(20.0).strong());
-            ui.add_space(6.0);
-            match &dir {
-                Some(d) => {
-                    let (service, name) = library::describe_location(d);
-                    ui.horizontal(|ui| {
-                        let icon = if service == "iCloud Drive" { "☁" } else { "📁" };
-                        ui.label(RichText::new(icon).size(22.0).color(ACCENT));
-                        ui.vertical(|ui| {
-                            ui.label(RichText::new(format!("{service} › {name}")).strong());
-                            ui.add(egui::Label::new(RichText::new(d.display().to_string()).small().color(MUTED)).truncate());
-                        });
-                    });
+    fn detail_toolbar(&mut self, ui: &mut egui::Ui, uid: &str) {
+        let name = self.summary(uid).map(|s| s.name.clone()).unwrap_or_default();
+        egui::Frame::new().inner_margin(Margin::symmetric(16, 8)).show(ui, |ui| {
+            ui.horizontal_wrapped(|ui| {
+                if self.prefs.view_mode == ViewMode::Grid && ui.button("‹").on_hover_text(t("Zurück zur Liste")).clicked() {
+                    self.grid_open = false;
                 }
-                None => {
-                    ui.label(RichText::new("Beispielbibliothek (nicht gespeichert)").color(MUTED));
+                if accent_button(ui, &format!("🍳 {}", t("Kochen"))).on_hover_text(format!("{} (Ctrl+K)", t("Zubereitungsansicht mit Timern"))).clicked() {
+                    self.start_cooking(uid);
                 }
-            }
-            ui.add_space(4.0);
-            let mut info = format!("{count} {} in diesem Ordner", plural(count, "Rezept", "Rezepte"));
-            if pending > 0 {
-                info.push_str(&format!(" · {pending} werden noch aus iCloud geladen"));
-            }
-            ui.label(RichText::new(info).color(MUTED));
-            for e in errors.iter().take(4) {
-                ui.label(RichText::new(format!("⚠ {e}")).small().color(ACCENT));
-            }
-            ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button("⟳  Jetzt synchronisieren").clicked() {
-                    self.actions.push(Action::Rescan);
+                egui::ComboBox::from_id_salt("factor")
+                    .selected_text(format!("⤢ {}", factor_label(self.factor)))
+                    .width(70.0)
+                    .show_ui(ui, |ui| {
+                        for f in FACTORS {
+                            ui.selectable_value(&mut self.factor, f, factor_label(f));
+                        }
+                    })
+                    .response
+                    .on_hover_text(t("Menge anpassen"));
+                if icon_button(ui, Icon::Cart, &t("Zur Einkaufsliste"), true).on_hover_text(t("Zutaten auf die Einkaufsliste")).clicked() {
+                    let f = self.factor;
+                    self.add_to_groceries(&[uid.to_string()], f);
                 }
-                if dir.is_some() && ui.button("Im Finder zeigen").clicked() {
-                    self.actions.push(Action::RevealFolder);
+                let pinned = self.settings.pinned.iter().any(|x| x == uid);
+                if ui
+                    .selectable_label(pinned, format!("📌 {}", t("Anheften")))
+                    .on_hover_text(t(if pinned { "Lösen" } else { "In der Seitenleiste anheften" }))
+                    .clicked()
+                {
+                    self.toggle_pin(uid);
                 }
-            });
-            ui.add_space(10.0);
-            ui.separator();
-            ui.add_space(6.0);
-            ui.label(RichText::new("Anderen Speicherort verwenden").strong());
-            ui.label(
-                RichText::new(
-                    "Lege den Ordner in iCloud Drive, Dropbox, OneDrive oder auf ein Netzlaufwerk, \
-                     damit deine Rezepte auf allen Geräten verfügbar sind.",
-                )
-                .small()
-                .color(MUTED),
-            );
-            ui.add_space(4.0);
-            ui.checkbox(&mut self.copy_on_move, "Vorhandene Rezepte in den neuen Ordner übernehmen");
-            ui.add_space(4.0);
-            ui.horizontal(|ui| {
-                let is_icloud = dir.is_some() && dir == icloud;
-                let b = egui::Button::new("☁  iCloud Drive › Rezepte");
-                if ui.add_enabled(icloud.is_some() && !is_icloud, b).clicked() {
-                    if let Some(d) = icloud.clone() {
-                        self.actions.push(Action::UseFolder(d));
+                ui.menu_button(format!("⬆ {}", t("Teilen")), |ui| {
+                    ui.label(RichText::new(t("Sichern als")).strong());
+                    for (id, title, _) in EXPORT_FORMATS {
+                        if ui.button(format!("{} …", t(title))).clicked() {
+                            self.export(vec![uid.to_string()], &name, id);
+                        }
                     }
+                })
+                .response
+                .on_hover_text(t("Teilen oder exportieren – offene Formate oder Paprika"));
+                if ui.button(format!("✏ {}", t("Bearbeiten"))).on_hover_text("Ctrl+E").clicked() {
+                    self.edit(uid);
                 }
-                if ui.button("📁  Ordner wählen …").clicked() {
-                    self.actions.push(Action::PickFolder);
-                }
-            });
-            ui.add_space(12.0);
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if accent_button(ui, "Fertig").clicked() {
-                    self.show_storage = false;
+                if ui.button("🗑").on_hover_text(format!("{} ({})", t("In den Papierkorb"), t("Entf"))).clicked() {
+                    self.move_to_trash(uid);
                 }
             });
         });
-        if resp.should_close() {
-            self.show_storage = false;
-        }
     }
 
-    pub(crate) fn delete_dialog(&mut self, ctx: &egui::Context) {
-        let Some(uid) = self.confirm_delete.clone() else { return };
-        let name = self
-            .lib
-            .as_ref()
-            .and_then(|l| l.get(&uid))
-            .map(|r| r.display_name().to_string())
-            .unwrap_or_default();
-        let resp = egui::Modal::new(egui::Id::unique("delete")).show(ctx, |ui| {
-            ui.set_width(340.0);
-            ui.label(RichText::new(format!("„{name}“ löschen?")).size(17.0).strong());
-            ui.label(
-                RichText::new("Die Datei wird aus dem Speicherort entfernt – auch auf deinen anderen Geräten.").color(MUTED),
-            );
+    fn trash_detail(&mut self, ui: &mut egui::Ui, uid: &str) {
+        let Some(s) = self.summary(uid).cloned() else { return };
+        let ctx = ui.ctx().clone();
+        let tex = self.photos.get(&ctx, &s.uid, &s.photo_key, s.has_photo);
+        ui.vertical_centered(|ui| {
+            ui.add_space(60.0);
+            let (rect, _) = ui.allocate_exact_size(Vec2::splat(120.0), Sense::hover());
+            paint_photo(ui, rect, tex.as_ref(), &s.name, 14, 48.0);
             ui.add_space(10.0);
-            ui.with_layout(Layout::right_to_left(Align::Min), |ui| {
-                if ui.add(egui::Button::new(RichText::new("Löschen").color(Color32::WHITE)).fill(ACCENT)).clicked() {
-                    self.actions.push(Action::Delete(uid.clone()));
+            ui.label(RichText::new(&s.name).size(24.0).strong());
+            muted(ui, t("Gelöschte Rezepte landen hier und können wiederhergestellt werden."));
+            ui.add_space(12.0);
+            ui.horizontal(|ui| {
+                ui.add_space((ui.available_width() - 340.0).max(0.0) / 2.0);
+                if accent_button(ui, &t("Wiederherstellen")).clicked() {
+                    self.restore(uid);
                 }
-                if ui.button("Abbrechen").clicked() {
-                    self.confirm_delete = None;
+                if danger_button(ui, &t("Endgültig löschen")).clicked() {
+                    self.purge(Some(uid));
                 }
             });
         });
-        if resp.should_close() {
-            self.confirm_delete = None;
-        }
     }
 }

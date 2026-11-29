@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>app.recipejournal.RecipeJournal</id>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>MIT</project_license>
+  <name>Recipe-Journal</name>
+  <name xml:lang="de">Rezeptbuch</name>
+  <summary>Recipes in open formats, shopping lists and meal planning</summary>
+  <summary xml:lang="de">Rezepte in offenen Formaten, Einkaufslisten und Speiseplanung</summary>
+  <developer id="app.recipejournal">
+    <name>Recipe-Journal</name>
+  </developer>
+  <description>
+    <p>
+      Recipe-Journal keeps your recipes in a normal folder in open formats
+      (schema.org JSON in the Nextcloud Cookbook layout, Markdown or Cooklang),
+      so you can sync them with Nextcloud, Syncthing, Dropbox, a network drive or Git.
+    </p>
+    <ul>
+      <li>Search, filter, rate, scale and pin recipes</li>
+      <li>Import Paprika archives, JSON, HTML pages, Cooklang, Markdown and SQLite databases</li>
+      <li>Import a recipe from a web address or from copied text</li>
+      <li>Shopping lists by aisle, pantry, meal planner and menus</li>
+      <li>Cooking mode with timers and desktop notifications</li>
+      <li>English and German, light and dark mode</li>
+    </ul>
+  </description>
+  <launchable type="desktop-id">app.recipejournal.RecipeJournal.desktop</launchable>
+  <url type="homepage">https://github.com/d462r8hj/Recipe-Journal</url>
+  <url type="bugtracker">https://github.com/d462r8hj/Recipe-Journal/issues</url>
+  <categories>
+    <category>Utility</category>
+  </categories>
+  <keywords>
+    <keyword>recipe</keyword>
+    <keyword>cooking</keyword>
+    <keyword>cookbook</keyword>
+    <keyword>shopping list</keyword>
+    <keyword>meal plan</keyword>
+  </keywords>
+  <provides>
+    <binary>rezeptbuch</binary>
+    <mediatype>application/x-paprika-recipes</mediatype>
+    <mediatype>application/x-paprika-recipe</mediatype>
+    <mediatype>text/x-cooklang</mediatype>
+  </provides>
+  <supports>
+    <control>keyboard</control>
+    <control>pointing</control>
+  </supports>
+  <requires>
+    <display_length compare="ge">720</display_length>
+  </requires>
+  <content_rating type="oars-1.1"/>
+  <releases>
+    <release version="0.5.0~alpha.1" date="2026-11-29" type="development">
+      <description>
+        <p>First Linux version: the full desktop app with Flatpak packaging.</p>
+      </description>
+    </release>
+  </releases>
+</component>

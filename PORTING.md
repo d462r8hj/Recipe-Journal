@@ -7,9 +7,11 @@ apple/     Native Apple apps, shared SwiftUI code (Liquid Glass) for macOS, iPad
   Sources/Rezeptbuch/   shared interface (+ Localizable.xcstrings, de/en)
   Package.swift         macOS app – built by `cargo build`
   iOS/                  Xcode project (project.yml), Live Activity widget, build-core.sh
-src/       Launcher `rezeptbuch` (macOS: starts the SwiftUI app; elsewhere: interim window)
-src/classic/  Interim window (egui) for Windows/Linux until the native interfaces exist
-scripts/   make-release.sh (DMG + IPA), publish-release.sh (GitHub pre-release)
+src/       Launcher `rezeptbuch` (macOS: starts the SwiftUI app; Linux/Windows: the egui app)
+src/classic/  Desktop app (egui/eframe) – the Linux app today, the shared path for Windows later
+packaging/ linux/ (.desktop, MIME types, AppStream metainfo, icons), flatpak/ (manifest)
+scripts/   make-release.sh (Mac: DMG + IPA; Linux: Flatpak, AppImage, tar.gz), publish-release.sh,
+           build-flatpak.sh, build-appimage.sh, install-linux.sh
 ```
 
 ## File formats
@@ -62,11 +64,61 @@ See [BACKLOG.md](BACKLOG.md) for the open decision (extend egui vs. WinUI 3).
    Mica/Acrylic as material, `CommandBar` for the toolbar. Default folder: OneDrive.
 5. The models in `apple/Sources/Rezeptbuch/Core.swift` show the JSON fields.
 
-## Linux: GTK 4 + libadwaita (Rust)
-See [BACKLOG.md](BACKLOG.md) – note the license question (LGPL) for GTK/libadwaita.
-1. New crate `linux/` with `gtk4`, `libadwaita`, `rezeptbuch-core` (directly as a Rust dependency,
-   `rezeptbuch_core::call(json)`).
-2. `adw::NavigationSplitView` / `adw::OverlaySplitView` for the three columns, `adw::HeaderBar`.
-3. Start it from the launcher `src/main.rs` under `cfg(target_os = "linux")` instead of the interim window.
+## Linux: egui desktop app (Rust) – done
+Decided in [BACKLOG.md](BACKLOG.md): the egui window in `src/classic/` became the full Linux app.
+Pure Rust, no GTK/libadwaita/Qt; the same code is the starting point for Windows.
 
-Until then, `cargo run` on Windows/Linux opens the interim window with the same file format.
+**Build and run**
+```sh
+cargo run                         # opens the app (Wayland or X11)
+cargo test -p rezeptbuch-core     # core
+cargo test -p rezeptbuch          # desktop app (translations, timers, sorting)
+scripts/install-linux.sh          # binary + menu entry + icon + file types into ~/.local
+scripts/build-flatpak.sh          # Flatpak bundle in target/release-files/
+scripts/build-appimage.sh         # AppImage (needs appimagetool)
+```
+Build dependencies on a plain distro: Rust 1.95+, a C compiler (SQLite and `ring` are compiled
+from source), the Wayland/X11 and Vulkan/OpenGL libraries any desktop has. No GTK headers.
+
+**How it is built** (`src/classic/`)
+| File | What |
+|---|---|
+| `core.rs` | `rezeptbuch_core::call(json)` + models that mirror `Core.swift` – the only way to the logic |
+| `model.rs` | state and actions, like `AppModel.swift` (filters, sorting, saving, documents) |
+| `app.rs` | window: toolbar, sidebar, three columns, keyboard shortcuts, toasts |
+| `recipes.rs`, `detail.rs`, `editor.rs`, `cook.rs` | recipe list/grid, recipe page, editor, cooking mode |
+| `planning.rs` | shopping lists, pantry, meal planner, menus |
+| `pages.rs` | share & import (export, bulk import, web page, text), settings, first start, dialogs |
+| `jobs.rs` | background work: import, format conversion, `poll`, web download, photo decoding |
+| `timers.rs`, `platform.rs` | kitchen timers; freedesktop notifications and colour scheme over D-Bus (`zbus`) |
+| `i18n.rs`, `theme.rs` | English/German, light/dark palette |
+
+**Linux specifics**
+- *Layout:* main menu · list · detail like the SwiftUI app (recipe filters and categories sit under
+  “Recipes” in the main menu). Below 900 px the main menu folds behind ☰.
+- *Files:* system dialogs through the XDG desktop portal (`rfd`), so they look like GNOME or KDE and
+  work inside the Flatpak. Drag and drop and `rezeptbuch FILE…` import into the open cookbook.
+- *Sync:* `poll` every 3 s (not while editing), so changes from Nextcloud, Syncthing, Dropbox or a
+  network drive appear on their own. `describe_location` knows Syncthing, GVfs and KIO mounts.
+- *Web import:* no built-in browser. “Paste URL and import” downloads the page (`ureq`, rustls) and
+  the core finds the recipe (`parse_web` with `html`); the photo is downloaded too. Pages behind a
+  login or rendered only by JavaScript may not work.
+- *Timers:* `org.freedesktop.Notifications` (critical urgency, alarm sound hint) plus a window
+  attention request.
+- *Look:* light/dark follows `org.freedesktop.appearance color-scheme` from the desktop portal
+  (GNOME and KDE), override in Settings › Appearance. HiDPI scaling comes from winit.
+- *Languages:* texts are looked up in the shared String Catalog
+  (`apple/Sources/Rezeptbuch/Localizable.xcstrings`), plus a short table in `i18n.rs` for texts only
+  the desktop shows; a test fails when a text has no English translation. Language follows
+  `LANGUAGE`/`LANG`, override in Settings › Appearance.
+- *Accessibility:* AccessKit (AT-SPI, Orca). Custom-drawn rows report their role, label and
+  selection; F1 lists the keyboard shortcuts.
+- *Settings of this computer* (language, look, list view) are in
+  `$XDG_CONFIG_HOME/rezeptbuch/desktop.json`; the open cookbook in `…/rezeptbuch/config.json`.
+- *Flatpak:* `--filesystem=home` so a cookbook folder can be anywhere in the home folder,
+  `--share=network` for web import, `--talk-name=org.freedesktop.Notifications` for timers.
+- *Screenshots for docs:* `rezeptbuch --screenshot out.png` with `REZEPTBUCH_SHOT_VIEW`
+  (`groceries`, `pantry`, `meals`, `menus`, `share`, `settings`, `cook`, `edit`, `grid`),
+  `REZEPTBUCH_SHOT_THEME=dark`, `REZEPTBUCH_SHOT_DEMO=0` for the saved cookbook.
+
+On Windows `cargo run` opens the same egui app (not yet tested or packaged there).

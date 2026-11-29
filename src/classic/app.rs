@@ -1,68 +1,19 @@
-//! App state, the actions the screens ask for, and the frame loop.
+//! The window: three columns like the Mac app (main menu · list · detail), the toolbar,
+//! keyboard shortcuts, dialogs and messages.
 
-use std::collections::{HashMap, HashSet};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
-use eframe::egui::{self, Align2, Color32, CornerRadius, FontId, Margin, RichText, Stroke, TextureHandle, Vec2};
+use eframe::egui::{self, Align, Align2, CornerRadius, FontId, Key, KeyboardShortcut, Layout, Margin, Modifiers, RichText, Stroke, Vec2};
 
-use rezeptbuch_core::demo;
-use rezeptbuch_core::library::{self, Config, Library};
-use rezeptbuch_core::recipe::{self, Recipe};
+use super::i18n::{self, t, tf};
+use super::model::{Dialog, Filter, Model, Section, ThemeChoice, ViewMode};
+use super::platform;
+use super::theme::{pal, pal_ctx, setup_style};
+use super::timers::{self, PillAction};
 use super::widgets::*;
-
-#[derive(PartialEq, Clone)]
-pub(crate) enum Filter {
-    All,
-    Favorites,
-    Category(String),
-    Uncategorized,
-}
-
-#[derive(PartialEq, Clone, Copy)]
-pub(crate) enum Sort {
-    Name,
-    Newest,
-    Rating,
-}
-
-impl Sort {
-    pub(crate) fn label(self) -> &'static str {
-        match self {
-            Sort::Name => "Name",
-            Sort::Newest => "Neueste zuerst",
-            Sort::Rating => "Bewertung",
-        }
-    }
-}
-
-pub(crate) enum Action {
-    Select(String),
-    New,
-    Edit(String),
-    AskDelete(String),
-    Delete(String),
-    Import,
-    Export(Vec<String>),
-    SetRating(String, i64),
-    ToggleFavorite(String),
-    SaveDraft,
-    CancelDraft,
-    OpenStorage,
-    UseFolder(PathBuf),
-    PickFolder,
-    Rescan,
-    RevealFolder,
-    PickPhoto,
-}
-
-pub(crate) struct Draft {
-    pub(crate) recipe: Recipe,
-    pub(crate) is_new: bool,
-    pub(crate) new_category: String,
-}
 
 struct Shot {
     path: PathBuf,
@@ -72,369 +23,469 @@ struct Shot {
 }
 
 pub struct App {
-    pub(crate) config: Config,
-    pub(crate) lib: Option<Library>,
-    pub(crate) filter: Filter,
-    pub(crate) sort: Sort,
-    pub(crate) search: String,
-    pub(crate) selected: Option<String>,
-    pub(crate) draft: Option<Draft>,
-    pub(crate) photos: HashMap<String, Option<TextureHandle>>,
-    pub(crate) checked: HashSet<(String, usize)>,
-    pub(crate) toast: Option<(String, f64)>,
-    pub(crate) confirm_delete: Option<String>,
-    pub(crate) show_storage: bool,
-    pub(crate) copy_on_move: bool,
-    pub(crate) last_check: f64,
-    pub(crate) actions: Vec<Action>,
+    pub(crate) m: Model,
     shot: Option<Shot>,
+    applied_theme: Option<egui::ThemePreference>,
+    /// Narrow windows: the main menu slides in over the content (☰).
+    sidebar_open: bool,
 }
 
-fn first_by_name(lib: &Library) -> Option<String> {
-    let mut v: Vec<&Recipe> = lib.entries.iter().map(|e| &e.recipe).collect();
-    v.sort_by_key(|r| r.display_name().to_lowercase());
-    v.first().map(|r| r.uid.clone())
-}
+/// Below this width the main menu is hidden behind ☰.
+const NARROW: f32 = 900.0;
+
+const SC_NEW: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::N);
+const SC_IMPORT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::I);
+const SC_EXPORT_ALL: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::E);
+const SC_SYNC: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::R);
+const SC_FIND: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
+const SC_EDIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::E);
+const SC_COOK: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::K);
+const SC_WEB: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::L);
+const SC_TEXT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND.plus(Modifiers::SHIFT), Key::V);
+const SC_QUIT: KeyboardShortcut = KeyboardShortcut::new(Modifiers::COMMAND, Key::Q);
+const SC_HELP: KeyboardShortcut = KeyboardShortcut::new(Modifiers::NONE, Key::F1);
+
+/// (keys, what they do) for the shortcuts dialog.
+pub const SHORTCUTS: &[(&str, &str)] = &[
+    ("Ctrl+N", "Neues Rezept anlegen"),
+    ("Ctrl+I", "Dateien importieren"),
+    ("Ctrl+L", "Webseite importieren"),
+    ("Ctrl+Shift+V", "Text als Rezept einfügen"),
+    ("Ctrl+Shift+E", "Alle Rezepte exportieren"),
+    ("Ctrl+F", "Suche fokussieren"),
+    ("Ctrl+R", "Jetzt synchronisieren"),
+    ("↑ ↓", "Rezept wählen"),
+    ("Ctrl+E", "Ausgewähltes Rezept bearbeiten"),
+    ("Ctrl+K", "Ausgewähltes Rezept kochen"),
+    ("Entf", "In den Papierkorb legen"),
+    ("Ctrl+S / Esc", "Rezept sichern / abbrechen"),
+    ("Ctrl+1 … 7", "Bereich wechseln"),
+    ("Ctrl+Plus / Minus", "Schrift größer / kleiner"),
+    ("Tab", "Tastatur"),
+];
 
 impl App {
-    pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<PathBuf>, open_files: Vec<PathBuf>) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, shot: Option<PathBuf>, files: Vec<PathBuf>) -> Self {
         setup_style(&cc.egui_ctx);
-        let (config, lib) = if shot.is_some() {
-            // Checks run with sample recipes in memory and never touch the person's files.
-            (Config::default(), Some(Library::demo(demo::recipes())))
-        } else {
-            let config = Config::load();
-            let lib = config.library_dir.clone().map(Library::open);
-            (config, lib)
-        };
-        let selected = lib.as_ref().and_then(first_by_name);
-        let mut app = App {
-            config,
-            lib,
-            filter: Filter::All,
-            sort: Sort::Name,
-            search: String::new(),
-            selected,
-            draft: None,
-            photos: HashMap::new(),
-            checked: HashSet::new(),
-            toast: None,
-            confirm_delete: None,
-            show_storage: false,
-            copy_on_move: true,
-            last_check: 0.0,
-            actions: Vec::new(),
+        egui_extras_fonts(&cc.egui_ctx);
+        let m = Model::new(&cc.egui_ctx, shot.is_some(), files);
+        if shot.is_none() {
+            platform::watch_color_scheme(cc.egui_ctx.clone());
+        }
+        cc.egui_ctx.send_viewport_cmd(egui::ViewportCommand::Title(t("Rezeptbuch")));
+        App {
+            m,
             shot: shot.map(|path| Shot { path, frames: 0, requested: false, done: Arc::new(AtomicBool::new(false)) }),
-        };
-        if !open_files.is_empty() && app.lib.is_some() {
-            app.import_paths(open_files, 0.0);
+            applied_theme: None,
+            sidebar_open: false,
         }
-        app
     }
 
-    pub(crate) fn say(&mut self, msg: impl Into<String>, now: f64) {
-        self.toast = Some((msg.into(), now));
-    }
-
-    // ---------- import / export ----------
-
-    fn import_paths(&mut self, paths: Vec<PathBuf>, now: f64) {
-        let Some(lib) = self.lib.as_mut() else { return };
-        let (mut added, mut updated, mut failed) = (0usize, 0usize, Vec::new());
-        let mut last = None;
-        // Same importer as the native apps: open formats, folders, Paprika files, databases.
-        let res = rezeptbuch_core::importer::import_paths(&paths);
-        failed.extend(res.errors);
-        for r in res.recipes {
-            let exists = lib.get(&r.uid).is_some();
-            let uid = r.uid.clone();
-            match lib.save(r) {
-                Ok(()) => {
-                    if exists {
-                        updated += 1
-                    } else {
-                        added += 1
-                    }
-                    last = Some(uid);
-                }
-                Err(e) => failed.push(e),
+    fn apply_theme(&mut self, ctx: &egui::Context) {
+        let want = match self.m.prefs.theme {
+            ThemeChoice::Light => egui::ThemePreference::Light,
+            ThemeChoice::Dark => egui::ThemePreference::Dark,
+            ThemeChoice::System => match platform::system_prefers_dark() {
+                Some(true) => egui::ThemePreference::Dark,
+                Some(false) => egui::ThemePreference::Light,
+                None => egui::ThemePreference::System,
+            },
+        };
+        let want = if self.shot.is_some() {
+            match std::env::var("REZEPTBUCH_SHOT_THEME").as_deref() {
+                Ok("dark") => egui::ThemePreference::Dark,
+                _ => egui::ThemePreference::Light,
             }
-        }
-        if let Some(uid) = last {
-            self.selected = Some(uid);
-            self.filter = Filter::All;
-            self.search.clear();
-        }
-        let mut msg = match (added, updated) {
-            (0, 0) => String::from("Keine Rezepte importiert"),
-            (a, 0) => format!("{a} {} importiert", plural(a, "Rezept", "Rezepte")),
-            (0, u) => format!("{u} {} aktualisiert", plural(u, "Rezept", "Rezepte")),
-            (a, u) => format!("{a} neu, {u} aktualisiert"),
+        } else {
+            want
         };
-        if !failed.is_empty() {
-            msg.push_str(&format!(" · Fehler: {}", failed.join(", ")));
+        if self.applied_theme != Some(want) {
+            ctx.set_theme(want);
+            self.applied_theme = Some(want);
         }
-        self.say(msg, now);
     }
 
-    fn export(&mut self, uids: Vec<String>, now: f64) {
-        let Some(lib) = self.lib.as_ref() else { return };
-        let recipes: Vec<&Recipe> = uids.iter().filter_map(|u| lib.get(u)).collect();
-        if recipes.is_empty() {
+    fn shortcuts(&mut self, ctx: &egui::Context) {
+        if self.m.dialog.is_some() || self.m.cooking.is_some() {
             return;
         }
-        let stem = if recipes.len() == 1 {
-            recipe::safe_file_stem(recipes[0].display_name())
-        } else {
-            format!("Rezepte ({})", recipes.len())
-        };
-        let Some(mut path) = rfd::FileDialog::new()
-            .set_title("Rezepte exportieren")
-            .set_file_name(format!("{stem}.json"))
-            .add_filter("schema.org JSON (offen)", &["json"])
-            .add_filter("Nextcloud Kochbuch (ZIP)", &["zip"])
-            .add_filter("Markdown", &["md"])
-            .add_filter("Cooklang", &["cook"])
-            .add_filter("Paprika", &["paprikarecipes"])
-            .save_file()
-        else {
+        let typing = ctx.egui_wants_keyboard_input();
+        let m = &mut self.m;
+        let pressed = |sc: &KeyboardShortcut| ctx.input_mut(|i| i.consume_shortcut(sc));
+        if pressed(&SC_QUIT) {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+        }
+        if pressed(&SC_HELP) {
+            m.dialog = Some(Dialog::Shortcuts);
+        }
+        if m.editing.is_some() || !m.status.open {
             return;
-        };
-        let ext = path.extension().and_then(|e| e.to_str()).unwrap_or("json").to_lowercase();
-        let fmt = match ext.as_str() {
-            "zip" => "nextcloud",
-            "md" => "markdown",
-            "cook" => "cooklang",
-            "paprikarecipes" => "paprika",
-            _ => "json",
-        };
-        let fmt = rezeptbuch_core::formats::ExportFormat::parse(fmt);
-        path.set_extension(fmt.ext(recipes.len()));
-        let n = recipes.len();
-        let res = rezeptbuch_core::formats::export(&recipes, fmt).and_then(|b| std::fs::write(&path, b).map_err(|e| e.to_string()));
-        match res {
-            Ok(()) => self.say(format!("{n} {} exportiert", plural(n, "Rezept", "Rezepte")), now),
-            Err(e) => self.say(format!("Export fehlgeschlagen: {e}"), now),
         }
-    }
-
-    fn use_folder(&mut self, dir: PathBuf, now: f64) {
-        let old: Vec<Recipe> = if self.copy_on_move {
-            self.lib.as_ref().map(|l| l.entries.iter().map(|e| e.recipe.clone()).collect()).unwrap_or_default()
-        } else {
-            Vec::new()
-        };
-        let mut lib = Library::open(dir.clone());
-        let mut copied = 0;
-        for r in old {
-            if lib.get(&r.uid).is_none() && lib.save(r).is_ok() {
-                copied += 1;
+        if pressed(&SC_NEW) {
+            m.new_recipe();
+        }
+        if pressed(&SC_IMPORT) {
+            m.choose_import(ctx);
+        }
+        if pressed(&SC_EXPORT_ALL) {
+            let name = m.cookbook_name();
+            m.export(Vec::new(), &name, "json");
+        }
+        if pressed(&SC_SYNC) {
+            m.rescan();
+        }
+        if pressed(&SC_WEB) {
+            m.dialog = Some(Dialog::WebImport { url: String::new(), error: None });
+        }
+        if pressed(&SC_TEXT) {
+            m.dialog = Some(Dialog::TextImport { text: String::new() });
+        }
+        if pressed(&SC_FIND) {
+            m.section = Section::Recipes;
+            m.focus_search = true;
+        }
+        for (i, s) in Section::ALL.iter().enumerate() {
+            let key = [Key::Num1, Key::Num2, Key::Num3, Key::Num4, Key::Num5, Key::Num6, Key::Num7][i];
+            if pressed(&KeyboardShortcut::new(Modifiers::COMMAND, key)) {
+                m.section = *s;
             }
         }
-        let (service, name) = library::describe_location(&dir);
-        self.selected = first_by_name(&lib);
-        self.lib = Some(lib);
-        self.photos.clear();
-        self.filter = Filter::All;
-        if self.shot.is_none() {
-            self.config.library_dir = Some(dir);
-            self.config.save();
+        if m.section != Section::Recipes {
+            return;
         }
-        self.show_storage = false;
-        let extra = if copied > 0 { format!(" · {copied} Rezepte übernommen") } else { String::new() };
-        self.say(format!("Speicherort: {service} › {name}{extra}"), now);
-    }
-
-    fn modify(&mut self, uid: &str, now: f64, f: impl FnOnce(&mut Recipe)) {
-        let Some(lib) = self.lib.as_mut() else { return };
-        if let Some(r) = lib.get(uid) {
-            let mut r = r.clone();
-            f(&mut r);
-            r.touch_hash();
-            if let Err(e) = lib.save(r) {
-                self.say(e, now);
-            }
-        }
-    }
-
-    fn apply(&mut self, action: Action, ctx: &egui::Context) {
-        let now = ctx.input(|i| i.time);
-        match action {
-            Action::Select(uid) => {
-                if self.draft.is_none() {
-                    self.selected = Some(uid);
+        let sel = m.selected.clone();
+        if let Some(uid) = &sel {
+            if !m.in_trash(uid) {
+                if pressed(&SC_EDIT) {
+                    m.edit(uid);
                 }
-            }
-            Action::New => {
-                let mut r = Recipe::new_empty();
-                if let Filter::Category(c) = &self.filter {
-                    r.categories.push(c.clone());
-                }
-                self.draft = Some(Draft { recipe: r, is_new: true, new_category: String::new() });
-            }
-            Action::Edit(uid) => {
-                if let Some(r) = self.lib.as_ref().and_then(|l| l.get(&uid)) {
-                    self.draft = Some(Draft { recipe: r.clone(), is_new: false, new_category: String::new() });
-                }
-            }
-            Action::AskDelete(uid) => self.confirm_delete = Some(uid),
-            Action::Delete(uid) => {
-                self.confirm_delete = None;
-                if let Some(lib) = self.lib.as_mut() {
-                    let name = lib.get(&uid).map(|r| r.display_name().to_string()).unwrap_or_default();
-                    match lib.delete(&uid) {
-                        Ok(()) => {
-                            self.selected = None;
-                            self.say(format!("„{name}“ gelöscht"), now);
-                        }
-                        Err(e) => self.say(e, now),
-                    }
-                }
-            }
-            Action::Import => {
-                if let Some(paths) = rfd::FileDialog::new()
-                    .set_title("Rezepte importieren")
-                    .add_filter("Rezeptdateien", &["json", "zip", "md", "cook", "html", "paprikarecipes", "paprikarecipe", "sqlite", "db"])
-                    .pick_files()
-                {
-                    self.import_paths(paths, now);
-                }
-            }
-            Action::Export(uids) => self.export(uids, now),
-            Action::SetRating(uid, stars) => self.modify(&uid, now, |r| r.rating = stars),
-            Action::ToggleFavorite(uid) => self.modify(&uid, now, |r| r.on_favorites = !r.on_favorites),
-            Action::SaveDraft => {
-                if let (Some(d), Some(lib)) = (self.draft.take(), self.lib.as_mut()) {
-                    let mut r = d.recipe;
-                    r.name = r.name.trim().to_string();
-                    r.touch_hash();
-                    let uid = r.uid.clone();
-                    let name = r.display_name().to_string();
-                    match lib.save(r) {
-                        Ok(()) => {
-                            self.selected = Some(uid);
-                            self.say(format!("„{name}“ gespeichert"), now);
-                        }
-                        Err(e) => self.say(e, now),
-                    }
-                }
-            }
-            Action::CancelDraft => self.draft = None,
-            Action::OpenStorage => self.show_storage = true,
-            Action::UseFolder(dir) => self.use_folder(dir, now),
-            Action::PickFolder => {
-                let mut dlg = rfd::FileDialog::new().set_title("Ordner für Rezepte wählen");
-                if let Some(root) = library::icloud_drive_root() {
-                    dlg = dlg.set_directory(root);
-                }
-                if let Some(dir) = dlg.pick_folder() {
-                    self.use_folder(dir, now);
-                }
-            }
-            Action::Rescan => {
-                if let Some(lib) = self.lib.as_mut() {
-                    lib.rescan();
-                    let n = lib.entries.len();
-                    self.photos.clear();
-                    self.say(format!("Aktualisiert · {n} {}", plural(n, "Rezept", "Rezepte")), now);
-                }
-            }
-            Action::RevealFolder => {
-                if let Some(dir) = self.lib.as_ref().and_then(|l| l.dir.clone()) {
-                    let opener = if cfg!(target_os = "macos") {
-                        "open"
-                    } else if cfg!(target_os = "windows") {
-                        "explorer"
-                    } else {
-                        "xdg-open"
-                    };
-                    let _ = std::process::Command::new(opener).arg(dir).spawn();
-                }
-            }
-            Action::PickPhoto => {
-                if let Some(p) = rfd::FileDialog::new()
-                    .set_title("Foto wählen")
-                    .add_filter("Bilder", &["jpg", "jpeg", "png"])
-                    .pick_file()
-                {
-                    match encode_photo(&p) {
-                        Ok((data, hash)) => {
-                            if let Some(d) = self.draft.as_mut() {
-                                d.recipe.photo = format!("{}.jpg", recipe::new_uid());
-                                d.recipe.photo_hash = hash;
-                                d.recipe.photo_data = Some(data);
-                            }
-                        }
-                        Err(e) => self.say(e, now),
-                    }
+                if pressed(&SC_COOK) {
+                    m.start_cooking(uid);
                 }
             }
         }
-    }
-
-    /// Indices of the recipes shown in the list (filter + search + sort).
-    pub(crate) fn visible(&self) -> Vec<usize> {
-        let Some(lib) = &self.lib else { return Vec::new() };
-        let words: Vec<String> = self.search.to_lowercase().split_whitespace().map(String::from).collect();
-        let mut v: Vec<usize> = lib
-            .entries
-            .iter()
-            .enumerate()
-            .filter(|(_, e)| {
-                let r = &e.recipe;
-                let ok = match &self.filter {
-                    Filter::All => true,
-                    Filter::Favorites => r.on_favorites,
-                    Filter::Category(c) => r.categories.iter().any(|x| x == c),
-                    Filter::Uncategorized => r.categories.is_empty(),
+        if typing {
+            return;
+        }
+        let (up, down, del, enter) = ctx.input(|i| {
+            (i.key_pressed(Key::ArrowUp), i.key_pressed(Key::ArrowDown), i.key_pressed(Key::Delete), i.key_pressed(Key::Enter))
+        });
+        if up || down {
+            let v = m.visible();
+            if !v.is_empty() {
+                let i = sel.as_ref().and_then(|u| v.iter().position(|s| &s.uid == u));
+                let j = match (i, down) {
+                    (None, _) => 0,
+                    (Some(i), true) => (i + 1).min(v.len() - 1),
+                    (Some(i), false) => i.saturating_sub(1),
                 };
-                ok && (words.is_empty() || {
-                    let t = r.search_text();
-                    words.iter().all(|w| t.contains(w.as_str()))
-                })
-            })
-            .map(|(i, _)| i)
-            .collect();
-        let name = |i: &usize| lib.entries[*i].recipe.display_name().to_lowercase();
-        match self.sort {
-            Sort::Name => v.sort_by_key(name),
-            Sort::Newest => v.sort_by(|a, b| lib.entries[*b].recipe.created.cmp(&lib.entries[*a].recipe.created)),
-            Sort::Rating => v.sort_by(|a, b| {
-                lib.entries[*b].recipe.rating.cmp(&lib.entries[*a].recipe.rating).then_with(|| name(a).cmp(&name(b)))
-            }),
+                let uid = v[j].uid.clone();
+                m.select(&uid);
+                m.scroll_to_selection = true;
+            }
         }
-        v
+        if enter && m.prefs.view_mode == ViewMode::Grid && sel.is_some() {
+            m.grid_open = true;
+        }
+        if del {
+            if let Some(uid) = sel {
+                if m.in_trash(&uid) {
+                    m.purge(Some(&uid));
+                } else {
+                    m.move_to_trash(&uid);
+                }
+            }
+        }
     }
 
-    pub(crate) fn filter_title(&self) -> String {
-        match &self.filter {
-            Filter::All => "Alle Rezepte".into(),
-            Filter::Favorites => "Favoriten".into(),
-            Filter::Category(c) => c.clone(),
-            Filter::Uncategorized => "Ohne Kategorie".into(),
+    fn toolbar(&mut self, ui: &mut egui::Ui) {
+        let ctx = ui.ctx().clone();
+        let p = pal(ui);
+        let m = &mut self.m;
+        let narrow = ui.ctx().content_rect().width() < NARROW;
+        ui.horizontal(|ui| {
+            if narrow {
+                let r = ui.selectable_label(self.sidebar_open, RichText::new("☰").size(18.0)).on_hover_text(t("Hauptmenü"));
+                if r.clicked() {
+                    self.sidebar_open = !self.sidebar_open;
+                }
+            } else {
+                logo(ui, 26.0);
+                ui.label(RichText::new(t("Rezeptbuch")).size(18.0).strong());
+            }
+            ui.add_space(12.0);
+            ui.add_enabled_ui(m.editing.is_none(), |ui| {
+                ui.menu_button(RichText::new(format!("+  {}", t("Neues Rezept"))).strong().color(p.accent), |ui| {
+                    if ui.button(format!("✏  {}   Ctrl+N", t("Neues Rezept erstellen"))).clicked() {
+                        m.new_recipe();
+                    }
+                    if ui.button(format!("📋  {}   Ctrl+Shift+V", t("Text als Rezept einfügen …"))).clicked() {
+                        m.dialog = Some(Dialog::TextImport { text: String::new() });
+                    }
+                    if ui.button(format!("🌐  {}   Ctrl+L", t("Webseite importieren …"))).clicked() {
+                        m.dialog = Some(Dialog::WebImport { url: String::new(), error: None });
+                    }
+                    ui.separator();
+                    if ui.button(format!("⬇  {}   Ctrl+I", t("Importieren …"))).clicked() {
+                        m.choose_import(&ctx);
+                    }
+                    if ui.button(format!("📁  {}", t("Ordner importieren …"))).clicked() {
+                        m.choose_import_folder(&ctx);
+                    }
+                });
+            });
+            ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                // cookbook picker
+                let name = m.cookbook_name();
+                let service = i18n::service(m.status.service.as_deref().unwrap_or(""));
+                ui.menu_button(format!("📚  {name}"), |ui| {
+                    ui.label(RichText::new(t("Kochbücher")).strong());
+                    for cb in m.status.cookbooks.clone() {
+                        let current = m.status.dir.as_deref() == Some(cb.path.as_str());
+                        let label = format!("{}  {}  ·  {}", if current { "✔" } else { "  " }, cb.name, i18n::service(&cb.service));
+                        if ui.add_enabled(!current, egui::Button::new(label)).on_hover_text(&cb.path).clicked() {
+                            m.open_cookbook(&cb.path, false);
+                        }
+                    }
+                    ui.separator();
+                    if ui.button(t("Kochbuch hinzufügen …")).clicked() {
+                        m.pick_cookbook_folder(false);
+                    }
+                    if ui.button(t("Jetzt synchronisieren")).clicked() {
+                        m.rescan();
+                    }
+                })
+                .response
+                .on_hover_text(format!("{} · {}", t("Kochbuch wählen"), service));
+                ui.add_space(6.0);
+                let search = egui::TextEdit::singleline(&mut m.search)
+                    .hint_text(format!("🔍  {}", t("Suchen")))
+                    .desired_width(230.0)
+                    .margin(Margin::symmetric(8, 5));
+                let resp = ui.add_enabled(m.editing.is_none(), search);
+                if std::mem::take(&mut m.focus_search) {
+                    resp.request_focus();
+                }
+                if resp.changed() {
+                    m.section = Section::Recipes;
+                    m.update_search();
+                }
+                if resp.has_focus() && ui.input(|i| i.key_pressed(Key::Escape)) {
+                    m.search.clear();
+                    m.update_search();
+                    resp.surrender_focus();
+                }
+            });
+        });
+    }
+
+    fn sidebar(&mut self, ui: &mut egui::Ui) {
+        let m = &mut self.m;
+        let p = pal(ui);
+        let card_h = 64.0;
+        let list_h = (ui.available_height() - card_h - 12.0).max(60.0);
+        egui::ScrollArea::vertical().id_salt("side").auto_shrink([false, true]).max_height(list_h).show(ui, |ui| {
+            section_label(ui, &t("Hauptmenü"));
+            for s in Section::ALL {
+                let count = match s {
+                    Section::Groceries => m.list_index().map(|i| m.groceries[i].items.iter().filter(|x| !x.checked).count()),
+                    _ => None,
+                };
+                if nav_item(ui, s.icon(), &s.title(), count.filter(|n| *n > 0), m.section == s).clicked() {
+                    m.section = s;
+                }
+            }
+            if m.section == Section::Recipes {
+                ui.add_space(8.0);
+                section_label(ui, &t("Bibliothek"));
+                let smart = [
+                    (Filter::All, "🏠"),
+                    (Filter::Newest, "🕑"),
+                    (Filter::TopRated, "★"),
+                    (Filter::Favorites, "♥"),
+                    (Filter::Uncategorized, "▫"),
+                    (Filter::Trash, "🗑"),
+                ];
+                for (f, icon) in smart {
+                    let n = m.count(&f);
+                    if nav_item(ui, icon, &f.title(), Some(n), m.filter == f).clicked() {
+                        m.set_filter(f);
+                    }
+                }
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    section_label(ui, &t("Kategorien"));
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if ui.small_button("+").on_hover_text(t("Neue Kategorie")).clicked() {
+                            m.dialog = Some(Dialog::NewCategory(String::new()));
+                        }
+                    });
+                });
+                if m.categories.is_empty() {
+                    small_muted(ui, format!("   {}", t("Noch keine Kategorien")));
+                }
+                for c in m.categories.clone() {
+                    let f = Filter::Category(c.name.clone());
+                    if nav_item(ui, "▪", &c.name, Some(c.count), m.filter == f).clicked() {
+                        m.set_filter(f);
+                    }
+                }
+            }
+            ui.add_space(8.0);
+            section_label(ui, &t("Angeheftete Rezepte"));
+            let pinned: Vec<(String, String)> =
+                m.settings.pinned.iter().filter_map(|u| m.summary(u).map(|s| (s.uid.clone(), s.name.clone()))).collect();
+            if pinned.is_empty() {
+                small_muted(ui, format!("   {}", t("Rezepte über „Anheften“ hier ablegen")));
+            }
+            for (uid, name) in pinned {
+                let r = nav_item(ui, "📌", &name, None, false);
+                if r.clicked() {
+                    m.open(&uid);
+                }
+                r.context_menu(|ui| {
+                    if ui.button(t("Lösen")).clicked() {
+                        m.toggle_pin(&uid);
+                    }
+                });
+            }
+            ui.add_space(8.0);
+            section_label(ui, &t("Timer"));
+            let mut act = None;
+            for tm in &m.timers.list {
+                if let Some(a) = timers::pill(ui, tm, false) {
+                    act = Some(a);
+                }
+            }
+            match act {
+                Some(PillAction::Toggle(id)) => m.timers.toggle(id),
+                Some(PillAction::Remove(id)) => m.timers.remove(id),
+                None => {}
+            }
+            if ui.add(egui::Button::new(RichText::new(format!("⏱  {}", t("Timer hinzufügen"))).color(p.accent)).frame(false)).clicked() {
+                m.dialog = Some(Dialog::NewTimer { label: String::new(), minutes: 10 });
+            }
+            ui.add_space(8.0);
+        });
+
+        // sync status at the bottom
+        ui.with_layout(Layout::bottom_up(Align::Min), |ui| {
+            ui.add_space(8.0);
+            let service = i18n::service(m.status.service.as_deref().unwrap_or(""));
+            let line = if let Some(n) = m.status.pending_cloud.filter(|n| *n > 0) {
+                tf("%lld werden aus der Cloud geladen …", &[&n])
+            } else if let Some(e) = m.status.errors.as_ref().filter(|e| !e.is_empty()) {
+                format!("⚠ {}", tf("%lld Dateien nicht lesbar", &[&e.len()]))
+            } else if m.status.demo == Some(true) {
+                t("Beispielrezepte (nicht gespeichert)")
+            } else {
+                tf("Synchron · %@ Uhr", &[&m.status.last_sync.clone().unwrap_or_default()])
+            };
+            let resp = egui::Frame::new()
+                .fill(p.card)
+                .corner_radius(CornerRadius::same(9))
+                .inner_margin(Margin::same(9))
+                .show(ui, |ui| {
+                    ui.set_width(ui.available_width());
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("📁").size(16.0).color(p.accent));
+                        ui.vertical(|ui| {
+                            ui.spacing_mut().item_spacing.y = 1.0;
+                            ui.add(egui::Label::new(RichText::new(format!("{service} · {}", m.cookbook_name())).size(13.0)).truncate());
+                            ui.add(egui::Label::new(RichText::new(line).size(11.0).color(p.muted)).truncate());
+                        });
+                    });
+                })
+                .response
+                .interact(egui::Sense::click())
+                .on_hover_cursor(egui::CursorIcon::PointingHand)
+                .on_hover_text(t("Speicherort"));
+            if resp.clicked() {
+                m.section = Section::Settings;
+                m.settings_page = "storage";
+            }
+        });
+    }
+
+    fn content_column(&mut self, ui: &mut egui::Ui) {
+        match self.m.section {
+            Section::Recipes => self.m.recipe_list(ui),
+            Section::Groceries => self.m.grocery_lists(ui),
+            Section::Pantry => self.m.pantry_filters(ui),
+            Section::MealPlan => self.m.meal_weeks(ui),
+            Section::Menus => self.m.menu_list(ui),
+            Section::Share => self.m.share_pages(ui),
+            Section::Settings => self.m.settings_pages(ui),
+        }
+    }
+
+    fn detail_column(&mut self, ui: &mut egui::Ui) {
+        if self.m.editing.is_some() {
+            self.m.editor(ui);
+            return;
+        }
+        match self.m.section {
+            Section::Recipes => {
+                if self.m.prefs.view_mode == ViewMode::Grid && !self.m.grid_open {
+                    self.m.recipe_grid(ui);
+                } else {
+                    self.m.recipe_detail(ui);
+                }
+            }
+            Section::Groceries => self.m.grocery_items(ui),
+            Section::Pantry => self.m.pantry_items(ui),
+            Section::MealPlan => self.m.meal_plan(ui),
+            Section::Menus => self.m.menu_detail(ui),
+            Section::Share => self.m.share_detail(ui),
+            Section::Settings => self.m.settings_detail(ui),
         }
     }
 
     fn show_toast(&mut self, ctx: &egui::Context) {
+        let p = pal_ctx(ctx);
         let now = ctx.input(|i| i.time);
-        let Some((msg, t)) = self.toast.clone() else { return };
-        if now - t > 4.5 {
-            self.toast = None;
-            return;
+        if let Some((msg, t0)) = self.m.toast.clone() {
+            if now - t0 > 4.0 {
+                self.m.toast = None;
+            } else {
+                ctx.request_repaint_after(Duration::from_millis(250));
+                egui::Area::new(egui::Id::unique("toast"))
+                    .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -24.0))
+                    .order(egui::Order::Tooltip)
+                    .interactable(false)
+                    .show(ctx, |ui| {
+                        egui::Frame::new()
+                            .fill(p.toast_bg)
+                            .corner_radius(CornerRadius::same(18))
+                            .inner_margin(Margin::symmetric(16, 9))
+                            .show(ui, |ui| {
+                                ui.set_max_width(ui.available_width().min(560.0));
+                                ui.add(egui::Label::new(RichText::new(&msg).color(egui::Color32::WHITE)).wrap());
+                            });
+                    });
+                // screen readers: announce the message once
+                ctx.accesskit_node_builder(egui::Id::unique("toast_live"), |b| {
+                    b.set_role(egui::accesskit::Role::Status);
+                    b.set_live(egui::accesskit::Live::Polite);
+                    b.set_label(msg.clone());
+                });
+            }
         }
-        ctx.request_repaint_after(Duration::from_millis(200));
-        egui::Area::new(egui::Id::unique("toast"))
-            .anchor(Align2::CENTER_BOTTOM, Vec2::new(0.0, -24.0))
-            .interactable(false)
-            .show(ctx, |ui| {
+        if let Some(b) = self.m.busy.clone() {
+            egui::Area::new(egui::Id::unique("busy")).anchor(Align2::CENTER_CENTER, Vec2::ZERO).order(egui::Order::Foreground).show(ctx, |ui| {
                 egui::Frame::new()
-                    .fill(Color32::from_rgb(52, 44, 38))
-                    .corner_radius(CornerRadius::same(18))
-                    .inner_margin(Margin::symmetric(16, 9))
+                    .fill(p.card)
+                    .stroke(Stroke::new(1.0, p.line))
+                    .corner_radius(CornerRadius::same(16))
+                    .inner_margin(Margin::same(18))
                     .show(ui, |ui| {
-                        ui.label(RichText::new(msg).color(Color32::WHITE));
+                        ui.horizontal(|ui| {
+                            ui.spinner();
+                            ui.label(b);
+                        });
                     });
             });
+        }
     }
 
     fn handle_screenshot(&mut self, ctx: &egui::Context) {
@@ -448,8 +499,8 @@ impl App {
             ctx.request_screenshot(move |img| {
                 let [w, h] = img.size;
                 let mut buf = Vec::with_capacity(w * h * 4);
-                for p in &img.pixels {
-                    let [r, g, b, _] = p.to_srgba_unmultiplied();
+                for px in &img.pixels {
+                    let [r, g, b, _] = px.to_srgba_unmultiplied();
                     buf.extend_from_slice(&[r, g, b, 255]);
                 }
                 if let Some(parent) = path.parent() {
@@ -470,82 +521,78 @@ impl App {
             ctx.send_viewport_cmd(egui::ViewportCommand::Close);
         }
     }
-
-    /// Reload when another device changed files in the synced folder.
-    fn auto_sync(&mut self, ctx: &egui::Context) {
-        let now = ctx.input(|i| i.time);
-        ctx.request_repaint_after(Duration::from_secs(3));
-        if now - self.last_check < 3.0 || self.draft.is_some() {
-            return;
-        }
-        self.last_check = now;
-        if self.lib.as_ref().is_some_and(|l| l.changed_on_disk()) {
-            if let Some(lib) = self.lib.as_mut() {
-                lib.rescan();
-                self.photos.clear();
-                let service = lib.dir.as_ref().map(|d| library::describe_location(d).0).unwrap_or_default();
-                self.say(format!("Änderungen aus {service} geladen"), now);
-            }
-        }
-    }
 }
+
+/// Extra glyphs (pot, basket, …) come from the system fonts eframe loads; nothing to add yet.
+fn egui_extras_fonts(_ctx: &egui::Context) {}
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
         self.handle_screenshot(&ctx);
+        self.apply_theme(&ctx);
+        self.m.tick(&ctx);
+        let p = pal_ctx(&ctx);
 
-        // Files dropped onto the window are imported.
-        let dropped: Vec<PathBuf> = ctx.input(|i| i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect());
-        if !dropped.is_empty() && self.lib.is_some() && self.draft.is_none() {
-            let now = ctx.input(|i| i.time);
-            self.import_paths(dropped, now);
+        // files dropped onto the window are imported
+        let dropped: Vec<PathBuf> = ctx.input(|i| {
+            i.raw.dropped_files.iter().map(|f| f.path().to_path_buf()).filter(|p| !p.as_os_str().is_empty()).collect()
+        });
+        if !dropped.is_empty() && self.m.editing.is_none() {
+            self.m.import(&ctx, dropped);
         }
 
-        if self.lib.is_none() {
-            self.welcome(ui);
+        self.shortcuts(&ctx);
+
+        if self.m.cooking.is_some() {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg)).show(ui, |ui| self.m.cook_view(ui));
+        } else if !self.m.status.open || (self.m.needs_onboarding && self.shot.is_none()) {
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg)).show(ui, |ui| self.m.welcome(ui));
         } else {
-            self.auto_sync(&ctx);
-            if ctx.input(|i| i.modifiers.command && i.key_pressed(egui::Key::N)) && self.draft.is_none() {
-                self.actions.push(Action::New);
-            }
             egui::Panel::top("toolbar")
-                .frame(egui::Frame::new().fill(BG).inner_margin(Margin::symmetric(14, 9)))
+                .frame(egui::Frame::new().fill(p.bg).inner_margin(Margin::symmetric(14, 8)))
                 .show(ui, |ui| self.toolbar(ui));
-            egui::Panel::left("sidebar")
-                .resizable(false)
-                .exact_size(212.0)
-                .frame(egui::Frame::new().fill(SIDEBAR).inner_margin(Margin { left: 10, right: 10, top: 12, bottom: 0 }))
-                .show(ui, |ui| self.sidebar(ui));
-            egui::Panel::left("list")
-                .resizable(true)
-                .default_size(300.0)
-                .size_range(240.0..=460.0)
-                .frame(egui::Frame::new().fill(LIST_BG))
-                .show(ui, |ui| self.list(ui));
-            egui::CentralPanel::default().frame(egui::Frame::new().fill(BG)).show(ui, |ui| {
-                if self.draft.is_some() {
-                    self.editor(ui);
-                } else {
-                    self.detail(ui);
+            let editing = self.m.editing.is_some();
+            let narrow = ctx.content_rect().width() < NARROW;
+            if !narrow || self.sidebar_open {
+                let section = self.m.section;
+                egui::Panel::left("sidebar")
+                    .resizable(!narrow)
+                    .default_size(232.0)
+                    .size_range(200.0..=320.0)
+                    .frame(egui::Frame::new().fill(p.sidebar).inner_margin(Margin { left: 10, right: 10, top: 10, bottom: 0 }))
+                    .show(ui, |ui| {
+                        ui.add_enabled_ui(!editing, |ui| self.sidebar(ui));
+                    });
+                if narrow && self.m.section != section {
+                    self.sidebar_open = false;
                 }
-            });
-            if self.show_storage {
-                self.storage_dialog(&ctx);
             }
-            self.delete_dialog(&ctx);
+            let grid = self.m.section == Section::Recipes && self.m.prefs.view_mode == ViewMode::Grid;
+            if !grid {
+                let w = ctx.content_rect().width();
+                let def = if self.m.section == Section::Recipes { 310.0f32 } else { 250.0 };
+                egui::Panel::left(egui::Id::unique(("content", self.m.section == Section::Recipes)))
+                    .resizable(true)
+                    .default_size(def.min((w * 0.36).max(220.0)))
+                    .size_range(220.0..=460.0)
+                    .frame(egui::Frame::new().fill(p.list_bg))
+                    .show(ui, |ui| {
+                        ui.add_enabled_ui(!editing, |ui| self.content_column(ui));
+                    });
+            }
+            egui::CentralPanel::default().frame(egui::Frame::new().fill(p.bg)).show(ui, |ui| self.detail_column(ui));
         }
+        self.m.dialogs(&ctx);
         self.show_toast(&ctx);
-        if ctx.input(|i| !i.raw.hovered_files.is_empty()) && self.lib.is_some() {
-            let rect = ctx.content_rect();
-            let p = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drop")));
-            p.rect_filled(rect, CornerRadius::ZERO, Color32::from_black_alpha(90));
-            p.rect_stroke(rect.shrink(12.0), CornerRadius::same(16), Stroke::new(3.0, Color32::WHITE), egui::StrokeKind::Inside);
-            p.text(rect.center(), Align2::CENTER_CENTER, "Loslassen zum Importieren", FontId::proportional(24.0), Color32::WHITE);
-        }
 
-        for a in std::mem::take(&mut self.actions) {
-            self.apply(a, &ctx);
+        if ctx.input(|i| !i.raw.hovered_files.is_empty()) {
+            let rect = ctx.content_rect();
+            let painter = ctx.layer_painter(egui::LayerId::new(egui::Order::Foreground, egui::Id::unique("drop")));
+            painter.rect_filled(rect, CornerRadius::ZERO, egui::Color32::from_black_alpha(110));
+            painter.rect_stroke(rect.shrink(12.0), CornerRadius::same(16), Stroke::new(3.0, egui::Color32::WHITE), egui::StrokeKind::Inside);
+            painter.text(rect.center(), Align2::CENTER_CENTER, t("Loslassen zum Importieren"), FontId::proportional(24.0), egui::Color32::WHITE);
         }
+        self.m.save_prefs_if_changed();
     }
 }

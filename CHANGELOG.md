@@ -1,5 +1,41 @@
 # Changelog
 
+## 0.5.0-alpha.1 – 29 Nov 2026 (early alpha, Linux)
+
+First version for **Linux** (GNOME and KDE, Wayland and X11). The Mac and iPhone/iPad apps are
+unchanged since 0.4.0-alpha.1; their DMG and IPA are added to this release from a Mac.
+
+### New
+- Full desktop app (egui, pure Rust) on the same core as the Apple apps: recipes with search,
+  filters, categories, list/compact/grid, scaling, pin/favourite/rating, editor with photo and trash
+- Cookbook folders anywhere (Nextcloud, Syncthing, Dropbox, network drive, Git); changes from
+  other devices load automatically; storage format per cookbook with conversion
+- Import of files and whole folders (Paprika, JSON, Markdown, Cooklang, HTML, SQLite) and export in
+  open formats or Paprika, through the system file dialogs; drag and drop; “Open with” from the file manager
+- Shopping lists by aisle or recipe, pantry, meal planner, menus
+- Cooking mode with timers and a desktop notification when a timer ends
+- “Paste URL and import” and “paste text → recipe” (no built-in browser)
+- English and German, light and dark mode following the desktop, keyboard shortcuts (F1),
+  screen reader support (AccessKit)
+- Packaging: Flatpak, AppImage script, `.desktop` file, icon and file associations
+- Core: numbered cooking steps (`steps`), Syncthing/GVfs/KIO folders recognised, config under
+  `XDG_CONFIG_HOME`
+
+### Files
+| File | For |
+|---|---|
+| `Recipe-Journal-0.5.0-alpha.1-x86_64.flatpak` | Linux (any distribution with Flatpak) – `flatpak install --user …` |
+| `Recipe-Journal-0.5.0-alpha.1-x86_64.AppImage` | Linux without installing – make it executable and run it |
+| `Recipe-Journal-0.5.0-alpha.1-linux-x86_64.tar.gz` | Linux without Flatpak (binary, menu entry, icons, file types) |
+| `SHA256SUMS-0.5.0-alpha.1-linux.txt` | checksums |
+
+### Known limitations
+- No scanning from a photo on Linux yet (paste the text instead).
+- Web import works for pages that contain schema.org recipe data in their HTML; pages behind a login
+  or rendered only by JavaScript may not work.
+- Tested on a Wayland desktop; KDE, X11 and the Orca screen reader still need a manual pass.
+- Please back up your recipe folder first – this is an early test version.
+
 ## 0.4.0-alpha.1 – 28 Nov 2026 (early alpha)
 
 First test version for **macOS, iPadOS and iOS** (version 26 or newer each).

@@ -1,0 +1,18 @@
+[Desktop Entry]
+Type=Application
+Name=Recipe-Journal
+Name[de]=Rezeptbuch
+GenericName=Recipe Manager
+GenericName[de]=Rezeptverwaltung
+Comment=Recipes in open formats, shopping lists, meal planner and cooking mode
+Comment[de]=Rezepte in offenen Formaten, Einkaufslisten, Speiseplaner und Kochmodus
+Exec=rezeptbuch %F
+Icon=app.recipejournal.RecipeJournal
+Terminal=false
+Categories=Utility;
+Keywords=recipe;cooking;cookbook;shopping;meal;paprika;cooklang;
+Keywords[de]=Rezept;Kochen;Kochbuch;Einkaufsliste;Speiseplan;Paprika;Cooklang;
+MimeType=application/x-paprika-recipes;application/x-paprika-recipe;text/x-cooklang;application/json;
+StartupNotify=true
+StartupWMClass=app.recipejournal.RecipeJournal
+SingleMainWindow=true

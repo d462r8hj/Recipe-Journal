@@ -268,6 +268,43 @@ pub fn aisle_for(name: &str) -> &'static str {
     AISLES[10]
 }
 
+/// One line of the directions, numbered for the cooking view.
+#[derive(Serialize, Clone, Debug, PartialEq)]
+pub struct Step {
+    /// 1, 2, 3 … (0 for headings).
+    pub number: usize,
+    pub text: String,
+    pub heading: bool,
+}
+
+/// Split directions into numbered steps. Headings like "Teig:" are kept apart and not
+/// counted; "1." / "2)" prefixes are dropped because the steps are numbered here.
+pub fn cooking_steps(directions: &str) -> Vec<Step> {
+    let mut out = Vec::new();
+    let mut n = 0;
+    for raw in directions.lines() {
+        let line = raw.trim();
+        if line.is_empty() {
+            continue;
+        }
+        if is_heading(line) {
+            out.push(Step { number: 0, text: line.trim_end_matches(':').trim().to_string(), heading: true });
+            continue;
+        }
+        let digits = line.chars().take_while(|c| c.is_ascii_digit()).count();
+        let mut text = line;
+        if (1..=2).contains(&digits) {
+            let rest = &line[digits..];
+            if let Some(r) = rest.strip_prefix('.').or_else(|| rest.strip_prefix(')')) {
+                text = r.trim_start();
+            }
+        }
+        n += 1;
+        out.push(Step { number: n, text: text.to_string(), heading: false });
+    }
+    out
+}
+
 /// Lines of an ingredient list that are headings ("Teig:").
 pub fn is_heading(line: &str) -> bool {
     let l = line.trim();
@@ -293,6 +330,17 @@ mod tests {
         assert_eq!(t[0].seconds, 900);
         assert_eq!(t[1].seconds, 3600);
         assert_eq!(iso_duration("PT1H30M"), "1 Std. 30 Min.");
+    }
+
+    #[test]
+    fn steps() {
+        let s = cooking_steps("Teig:\n1. Mehl sieben.\n\n2) Eier dazu\n10 Minuten ruhen lassen.\n");
+        assert_eq!(s.len(), 4);
+        assert!(s[0].heading && s[0].text == "Teig" && s[0].number == 0);
+        assert_eq!((s[1].number, s[1].text.as_str()), (1, "Mehl sieben."));
+        assert_eq!((s[2].number, s[2].text.as_str()), (2, "Eier dazu"));
+        // a time at the start is not a step number
+        assert_eq!((s[3].number, s[3].text.as_str()), (3, "10 Minuten ruhen lassen."));
     }
 
     #[test]
