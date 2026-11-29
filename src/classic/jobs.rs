@@ -11,7 +11,17 @@ use serde_json::{json, Value};
 
 use super::core::{self, ImportReport, Recipe};
 
+/// What a file dialog was opened for.
+pub enum Pick {
+    Cookbook { copy: bool },
+    Import,
+    Export { uids: Vec<String>, format: String, ext: String, count: usize },
+    Photo,
+}
+
 pub enum Done {
+    /// A system file dialog closed (empty = cancelled).
+    Picked(Pick, Vec<std::path::PathBuf>),
     Import(Result<ImportReport, String>),
     Format { convert: bool, result: Result<Value, String> },
     Web(Result<Recipe, String>),
@@ -38,6 +48,20 @@ impl Jobs {
             let _ = tx.send(f());
             ctx.request_repaint();
         });
+    }
+
+    /// Show a system file dialog without freezing the window. The portal dialog can stay open
+    /// as long as the person likes; a blocked window would make the desktop ask
+    /// "not responding – wait or force quit?". (macOS needs dialogs on the main thread.)
+    pub fn pick(&mut self, ctx: &egui::Context, what: Pick, dialog: impl FnOnce() -> Vec<std::path::PathBuf> + Send + 'static) {
+        if cfg!(target_os = "macos") {
+            self.running += 1;
+            let paths = dialog();
+            let _ = self.tx.send(Done::Picked(what, paths));
+            ctx.request_repaint();
+        } else {
+            self.spawn(ctx, move || Done::Picked(what, dialog()));
+        }
     }
 
     pub fn import(&mut self, ctx: &egui::Context, paths: Vec<std::path::PathBuf>) {

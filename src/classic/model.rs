@@ -10,7 +10,7 @@ use serde_json::json;
 
 use super::core::{self, CategoryCount, CookbookSettings, GroceryItem, GroceryList, Meal, PantryItem, Recipe, RecipeMenu, Status, Step, Summary, TimerHint};
 use super::i18n::{self, t, tf, Lang};
-use super::jobs::{Done, Jobs, Photos};
+use super::jobs::{Done, Jobs, Photos, Pick};
 use super::timers::Timers;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Serialize, Deserialize)]
@@ -283,6 +283,9 @@ pub struct Model {
     pub focus_search: bool,
     pub scroll_to_selection: bool,
     pub pending_files: Vec<PathBuf>,
+    /// A system file dialog is open (only one at a time).
+    pub picking: bool,
+    ctx: egui::Context,
     last_poll: f64,
     pub now: f64,
 }
@@ -353,6 +356,8 @@ impl Model {
             focus_search: false,
             scroll_to_selection: false,
             pending_files: files,
+            picking: false,
+            ctx: ctx.clone(),
             last_poll: 0.0,
             now: 0.0,
         };
@@ -494,6 +499,7 @@ impl Model {
 
     fn job_done(&mut self, ctx: &egui::Context, done: Done) {
         match done {
+            Done::Picked(what, paths) => self.picked(ctx, what, paths),
             Done::Poll(changed) => {
                 if changed {
                     self.photos.clear();
@@ -577,17 +583,27 @@ impl Model {
         }
     }
 
+    /// Start a file dialog on a worker thread; the answer comes back in `job_done`.
+    fn start_pick(&mut self, what: Pick, dialog: impl FnOnce() -> Vec<PathBuf> + Send + 'static) {
+        if self.picking {
+            return;
+        }
+        self.picking = true;
+        let ctx = self.ctx.clone();
+        self.busy = Some(t("Warte auf die Dateiauswahl …"));
+        self.jobs.pick(&ctx, what, dialog);
+    }
+
     pub fn pick_cookbook_folder(&mut self, copy: bool) {
-        let mut dlg = rfd::FileDialog::new().set_title(t("Ordner für Rezepte wählen"));
-        if let Some(d) = &self.status.dir {
-            if let Some(parent) = std::path::Path::new(d).parent() {
-                dlg = dlg.set_directory(parent);
+        let title = t("Ordner für Rezepte wählen");
+        let start = self.status.dir.as_ref().and_then(|d| std::path::Path::new(d).parent().map(|p| p.to_path_buf()));
+        self.start_pick(Pick::Cookbook { copy }, move || {
+            let mut dlg = rfd::FileDialog::new().set_title(title);
+            if let Some(dir) = start {
+                dlg = dlg.set_directory(dir);
             }
-        }
-        if let Some(dir) = dlg.pick_folder() {
-            let copy = copy && self.status.open && self.status.demo != Some(true);
-            self.open_cookbook(&dir.to_string_lossy(), copy);
-        }
+            dlg.pick_folder().into_iter().collect()
+        });
     }
 
     pub fn forget_cookbook(&mut self, path: &str) {
@@ -860,21 +876,28 @@ impl Model {
 
     // ---------- import / export ----------
 
-    pub fn choose_import(&mut self, ctx: &egui::Context) {
-        if let Some(paths) = rfd::FileDialog::new()
-            .set_title(t("Rezepte importieren"))
-            .add_filter(t("Rezeptdateien"), &core::IMPORT_EXTENSIONS)
-            .add_filter(t("Alle Dateien"), &["*"])
-            .pick_files()
-        {
-            self.import(ctx, paths);
-        }
+    pub fn choose_import(&mut self, _ctx: &egui::Context) {
+        let (title, files, all) = (t("Rezepte importieren"), t("Rezeptdateien"), t("Alle Dateien"));
+        self.start_pick(Pick::Import, move || {
+            rfd::FileDialog::new()
+                .set_title(title)
+                .add_filter(files, &core::IMPORT_EXTENSIONS)
+                .add_filter(all, &["*"])
+                .pick_files()
+                .unwrap_or_default()
+        });
     }
 
-    pub fn choose_import_folder(&mut self, ctx: &egui::Context) {
-        if let Some(dirs) = rfd::FileDialog::new().set_title(t("Ordner importieren …")).pick_folders() {
-            self.import(ctx, dirs);
-        }
+    pub fn choose_import_folder(&mut self, _ctx: &egui::Context) {
+        let title = t("Ordner importieren …");
+        self.start_pick(Pick::Import, move || rfd::FileDialog::new().set_title(title).pick_folders().unwrap_or_default());
+    }
+
+    pub fn choose_photo(&mut self) {
+        let (title, images) = (t("Foto wählen"), t("Bilder"));
+        self.start_pick(Pick::Photo, move || {
+            rfd::FileDialog::new().set_title(title).add_filter(images, &["jpg", "jpeg", "png", "webp"]).pick_file().into_iter().collect()
+        });
     }
 
     pub fn import(&mut self, ctx: &egui::Context, paths: Vec<PathBuf>) {
@@ -906,23 +929,55 @@ impl Model {
         let ext = core::export_ext(format, count);
         let title = core::EXPORT_FORMATS.iter().find(|f| f.0 == format).map(|f| t(f.1)).unwrap_or_else(|| ext.clone());
         let stem = rezeptbuch_core::recipe::safe_file_stem(suggested);
-        let Some(mut path) = rfd::FileDialog::new()
-            .set_title(t("Rezepte exportieren"))
-            .set_file_name(format!("{stem}.{ext}"))
-            .add_filter(title, &[ext.as_str()])
-            .save_file()
-        else {
+        let dialog_title = t("Rezepte exportieren");
+        let filter_ext = ext.clone();
+        let what = Pick::Export { uids, format: format.to_string(), ext: ext.clone(), count };
+        self.start_pick(what, move || {
+            rfd::FileDialog::new()
+                .set_title(dialog_title)
+                .set_file_name(format!("{stem}.{filter_ext}"))
+                .add_filter(title, &[filter_ext.as_str()])
+                .save_file()
+                .into_iter()
+                .collect()
+        });
+    }
+
+    /// A file dialog closed.
+    fn picked(&mut self, ctx: &egui::Context, what: Pick, paths: Vec<PathBuf>) {
+        self.picking = false;
+        if paths.is_empty() {
             return;
-        };
-        if path.extension().is_none_or(|e| e.to_string_lossy().to_lowercase() != ext) {
-            path.set_extension(&ext);
         }
-        match core::call(json!({"cmd": "export", "uids": uids, "path": path, "format": format})) {
-            Ok(n) => {
-                let n = n.as_u64().unwrap_or(count as u64);
-                self.say_text(tf("%lld Rezepte exportiert", &[&n]));
+        match what {
+            Pick::Cookbook { copy } => {
+                let copy = copy && self.status.open && self.status.demo != Some(true);
+                self.open_cookbook(&paths[0].to_string_lossy(), copy);
             }
-            Err(e) => self.say_text(e),
+            Pick::Import => self.import(ctx, paths),
+            Pick::Export { uids, format, ext, count } => {
+                let mut path = paths[0].clone();
+                if path.extension().is_none_or(|e| e.to_string_lossy().to_lowercase() != ext) {
+                    path.set_extension(&ext);
+                }
+                match core::call(json!({"cmd": "export", "uids": uids, "path": path, "format": format})) {
+                    Ok(n) => {
+                        let n = n.as_u64().unwrap_or(count as u64);
+                        self.say_text(tf("%lld Rezepte exportiert", &[&n]));
+                    }
+                    Err(e) => self.say_text(e),
+                }
+            }
+            Pick::Photo => match super::widgets::encode_photo(&paths[0]) {
+                Ok((data, hash)) => {
+                    if let Some(d) = self.editing.as_mut() {
+                        d.recipe.photo = format!("{}.jpg", core::new_id());
+                        d.recipe.photo_hash = hash;
+                        d.recipe.photo_data = Some(data);
+                    }
+                }
+                Err(e) => self.say_text(e),
+            },
         }
     }
 

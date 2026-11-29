@@ -92,6 +92,7 @@ const EXTRA: &[(&str, &str)] = &[
     ("Menü", "Menu"),
     ("Leeren", "Empty"),
     ("Entf", "Del"),
+    ("Warte auf die Dateiauswahl …", "Waiting for the file dialog …"),
     ("Ordner / .zip", "Folder / .zip"),
     ("schema.org-Rezepte – auch Exporte aus Nextcloud Kochbuch, Mealie, Tandoor", "schema.org recipes – also exports from Nextcloud Cookbook, Mealie, Tandoor"),
     ("Nextcloud-Kochbuch-Ordner (recipe.json + full.jpg) und ZIP-Sammlungen", "Nextcloud Cookbook folders (recipe.json + full.jpg) and ZIP collections"),

@@ -178,22 +178,7 @@ impl Model {
             });
         });
         if pick_photo {
-            if let Some(path) = rfd::FileDialog::new()
-                .set_title(t("Foto wählen"))
-                .add_filter(t("Bilder"), &["jpg", "jpeg", "png", "webp"])
-                .pick_file()
-            {
-                match encode_photo(&path) {
-                    Ok((data, hash)) => {
-                        if let Some(d) = self.editing.as_mut() {
-                            d.recipe.photo = format!("{}.jpg", super::core::new_id());
-                            d.recipe.photo_hash = hash;
-                            d.recipe.photo_data = Some(data);
-                        }
-                    }
-                    Err(e) => self.say_text(e),
-                }
-            }
+            self.choose_photo();
         }
         if do_cancel {
             self.editing = None;

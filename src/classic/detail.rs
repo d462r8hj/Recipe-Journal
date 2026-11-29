@@ -45,7 +45,13 @@ impl Model {
                 ui.set_width(ui.available_width().min(1000.0));
                 let d = self.detail.as_ref().unwrap();
                 let r = &d.recipe;
-                ui.horizontal_top(|ui| {
+                // narrow window: photo above the title, so the name doesn't break mid-word
+                let header_layout = if ui.available_width() < 560.0 {
+                    egui::Layout::top_down(egui::Align::Min)
+                } else {
+                    egui::Layout::left_to_right(egui::Align::Min)
+                };
+                ui.with_layout(header_layout, |ui| {
                     let size = if tex.is_some() { Vec2::new(250.0, 188.0) } else { Vec2::new(140.0, 140.0) };
                     let (rect, _) = ui.allocate_exact_size(size, Sense::hover());
                     paint_photo(ui, rect, tex.as_ref(), &r.name, 14, 58.0);
