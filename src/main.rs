@@ -4,7 +4,9 @@
 //!
 //! * macOS: starts the native SwiftUI app (Liquid Glass) that `cargo build`
 //!   compiled from `macos/` (see build.rs). `--classic` opens the egui window.
-//! * Windows / Linux: opens the interim egui window, which uses the same core.
+//! * Linux (later Windows): opens the egui desktop app (src/classic/) on the same core.
+//!   Files given as arguments (file manager "Open with", `.paprikarecipes`, `.cook`, `.json` …)
+//!   are imported into the open cookbook.
 
 mod classic;
 
@@ -39,15 +41,25 @@ fn main() -> eframe::Result {
             i += 2;
             continue;
         }
-        let p = PathBuf::from(&args[i]);
-        if p.extension().is_some_and(|e| e == "paprikarecipes" || e == "paprikarecipe") {
+        let a = &args[i];
+        i += 1;
+        if a.starts_with("--") {
+            continue;
+        }
+        // file:// URIs come from some file managers (%U in the .desktop file)
+        let p = match a.strip_prefix("file://") {
+            Some(rest) => PathBuf::from(percent_decode(rest)),
+            None => PathBuf::from(a),
+        };
+        if p.exists() {
             files.push(p);
         }
-        i += 1;
     }
 
     let mut viewport = egui::ViewportBuilder::default()
-        .with_title("Rezeptbuch")
+        .with_title("Recipe-Journal")
+        .with_app_id(classic::APP_ID)
+        .with_icon(std::sync::Arc::new(app_icon()))
         .with_inner_size([1200.0, 780.0])
         .with_min_inner_size([820.0, 520.0])
         .with_drag_and_drop(true);
@@ -69,8 +81,39 @@ fn main() -> eframe::Result {
     }
     options.viewport = viewport;
     eframe::run_native(
-        "Rezeptbuch",
+        classic::APP_ID,
         options,
         Box::new(move |cc| Ok(Box::new(classic::App::new(cc, shot, files)))),
     )
+}
+
+/// "%20" -> " " in file:// URIs.
+fn percent_decode(s: &str) -> String {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        if b[i] == b'%' && i + 2 < b.len() {
+            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+        }
+        out.push(b[i]);
+        i += 1;
+    }
+    String::from_utf8_lossy(&out).into_owned()
+}
+
+/// Window icon (X11; Wayland takes it from the .desktop file).
+fn app_icon() -> egui::IconData {
+    let bytes = include_bytes!("../packaging/linux/icons/256x256/app.recipejournal.RecipeJournal.png");
+    match image::load_from_memory(bytes) {
+        Ok(img) => {
+            let rgba = img.to_rgba8();
+            egui::IconData { width: rgba.width(), height: rgba.height(), rgba: rgba.into_raw() }
+        }
+        Err(_) => egui::IconData::default(),
+    }
 }
