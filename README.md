@@ -15,7 +15,7 @@ Rust core. Available in English and German (German name: “Rezeptbuch”).
 
 ## Download
 
-Early alpha builds (macOS DMG, iOS IPA) are attached to the
+Early alpha builds (macOS DMG, iOS IPA, Windows ZIP) are attached to the
 [GitHub releases](https://github.com/d462r8hj/Recipe-Journal/releases). See [CHANGELOG.md](CHANGELOG.md)
 for what's included and the known limitations (the Mac app is not notarized, the IPA is unsigned).
 
@@ -49,6 +49,13 @@ Linux (GNOME, KDE; Wayland and X11):
 cargo run                         # opens the desktop app
 scripts/install-linux.sh          # menu entry, icon and file types in ~/.local
 scripts/build-flatpak.sh          # Flatpak bundle in target/release-files/
+```
+
+Windows:
+
+```powershell
+cargo run                                                                  # opens the desktop app
+powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 0.5.0-alpha.2   # ZIP in target\release-files\
 ```
 
 Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. Linux needs no GTK; details and

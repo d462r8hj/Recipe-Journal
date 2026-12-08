@@ -13,6 +13,16 @@
   developer team that has iCloud enabled; unsigned builds still show the folder picker. On the Mac the same
   button uses that folder once it exists, so Mac and iPhone share it automatically.
 
+## 0.5.0-alpha.2 – 8 Dec 2026 (early alpha, Windows)
+
+First build for **Windows** (x64): the same egui desktop app as on Linux. Unzip and start
+`Recipe-Journal.exe`.
+
+### Known limitations
+- No notification when a kitchen timer ends (Linux only so far)
+- No installer and no code signature; Windows SmartScreen warns on first start
+- Screen reader, high DPI and synced folders have not been tested on Windows yet
+
 ## 0.5.0-alpha.1 – 29 Nov 2026 (early alpha, Linux)
 
 First version for **Linux** (GNOME and KDE, Wayland and X11). The Mac and iPhone/iPad apps are

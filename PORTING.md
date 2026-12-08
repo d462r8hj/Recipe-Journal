@@ -127,4 +127,4 @@ from source), the Wayland/X11 and Vulkan/OpenGL libraries any desktop has. No GT
   (`groceries`, `pantry`, `meals`, `menus`, `share`, `settings`, `cook`, `edit`, `grid`),
   `REZEPTBUCH_SHOT_THEME=dark`, `REZEPTBUCH_SHOT_DEMO=0` for the saved cookbook.
 
-On Windows `cargo run` opens the same egui app (not yet tested or packaged there).
+On Windows `cargo run` opens the same egui app; `scripts\make-release.ps1` packages it as a ZIP (early alpha, see CHANGELOG.md).

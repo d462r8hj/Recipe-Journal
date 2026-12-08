@@ -5,6 +5,8 @@ As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0
 ## Open
 
 ### P1 · Windows build
+- **Status (8 Dec 2026):** first egui build published as ZIP in 0.5.0-alpha.2. Still open: installer or MSIX,
+  timer notifications, tests of screen reader, high DPI, dark mode and synced folders.
 - **Requirement:** Recipe-Journal runs on Windows with a Windows-style interface (target: WinUI 3)
   on top of the existing Rust core (`core/`, C interface `rb_call`).
 - **Today:** The egui app from the Linux build (`src/classic/`) is the starting point; it has all
