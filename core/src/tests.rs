@@ -86,6 +86,8 @@ fn json_interface_against_a_folder() {
     // keep the person's own config untouched
     let base = std::env::temp_dir().join(format!("rezeptbuch-json-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&base);
+    // XDG_CONFIG_HOME only counts on Linux; REZEPTBUCH_CONFIG_DIR works on Windows and macOS too
+    std::env::set_var("REZEPTBUCH_CONFIG_DIR", base.join("config"));
     std::env::set_var("XDG_CONFIG_HOME", base.join("config"));
     let dir = base.join("Kochbuch");
 

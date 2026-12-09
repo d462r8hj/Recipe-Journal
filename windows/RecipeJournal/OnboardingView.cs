@@ -64,6 +64,8 @@ public sealed class OnboardingView : UserControl, IOverlay
         g.Children.Add(chevron);
         var b = new Button { Content = g, HorizontalAlignment = HorizontalAlignment.Stretch, HorizontalContentAlignment = HorizontalAlignment.Stretch, Padding = new Thickness(12) };
         if (accent) b.Style = Ui.Sty("AccentButtonStyle");
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetName(b, title);
+        Microsoft.UI.Xaml.Automation.AutomationProperties.SetHelpText(b, detail);
         b.Click += (_, _) => onClick();
         return b;
     }
