@@ -28,6 +28,45 @@ As of: 29 Nov 2026 · current version: 0.4.0-alpha.1 (macOS, iPadOS, iOS); 0.5.0
   tiling desktop), an X11 session, a real Nextcloud/Syncthing folder shared with a second device,
   fractional scaling.
 
+### P1 · Linux: native GTK 4 + libadwaita front end – issue #3 (work on a Linux machine)
+Start Claude Code in the project folder on Linux and say **“Work through the Linux tasks in BACKLOG.md”**.
+Tick off what is done and commit. Tracking issue: #5. Reference for features, layout and shortcuts: the Windows
+app in `windows/RecipeJournal` (PR #6, `windows/README.md`).
+
+Requirements (Arch): `sudo pacman -S rust gtk4 libadwaita pkgconf flatpak-builder`
+(Debian/Ubuntu: `libgtk-4-dev libadwaita-1-dev pkg-config`; Fedora: `gtk4-devel libadwaita-devel`).
+
+- [ ] **L0 Decide first:** the Linux build above deliberately uses egui because the Craft standard forbids
+      linking LGPL code (GTK, libadwaita, Qt), see “Craft standard” below. Issue #3 proposes GTK 4 + libadwaita
+      for a GNOME-native look. Check whether the Craft rule still matters for Recipe-Journal. If it does: keep
+      egui and only do L9–L10 for the egui app (and close #3 with that reason). If not: continue with L1.
+- [ ] **L1 Skeleton:** new crate `linux/` (binary `recipe-journal-gtk`) on `rezeptbuch_core::call`, app id
+      `app.recipejournal.RecipeJournal` (as the existing `.desktop`/metainfo), `AdwApplicationWindow` with
+      `AdwToolbarView` + `AdwHeaderBar`, `AdwToastOverlay`, onboarding as `AdwStatusPage`/`AdwCarousel`.
+- [ ] **L2 Recipes:** `AdwNavigationSplitView` (sidebar: recipes with filters and categories, groceries,
+      pantry, meal plan, menus, share); recipe list as `GtkListView` / `GtkGridView` with search, recipe page
+      beside it, one pane on narrow windows (`AdwBreakpoint`).
+- [ ] **L3 Editor and cooking:** editor as `AdwDialog` or a pushed `AdwNavigationPage` (photo via portal),
+      cooking mode full screen with large steps and timers; timers as `GNotification` through the desktop.
+- [ ] **L4 Other pages:** groceries, pantry, meal plan (with recipe picker), menus, share / web import
+      (“paste URL”, `parse_web` / `parse_text`), export of all recipes.
+- [ ] **L5 Files and folders:** `GtkFileDialog` (portals) for choosing the cookbook folder, import and export;
+      drag and drop of `.paprikarecipes`, `.cook`, `.json`; reload on changes from Nextcloud/Syncthing.
+- [ ] **L6 GNOME shortcuts:** Ctrl+N new recipe, Ctrl+F search, Ctrl+E edit, Ctrl+O cookbook, Ctrl+I import,
+      F5 reload, F11 cooking mode, Ctrl+Z / Ctrl+Shift+Z, Ctrl+W, Ctrl+Q, Ctrl+, preferences, F10 primary menu,
+      Ctrl+? shortcuts dialog.
+- [ ] **L7 Texts:** German keys; English from `apple/Sources/Rezeptbuch/Localizable.xcstrings` plus
+      `windows/RecipeJournal/Strings/desktop.json` (shared desktop texts) and a `linux.json` for Linux-only texts;
+      a check like `windows/tools/check-strings.py`.
+- [ ] **L8 Preferences:** `AdwPreferencesDialog` (language, view, cookbook folder); colour scheme and accent
+      from the desktop (`AdwStyleManager`).
+- [ ] **L9 Accessibility and display:** Orca walk-through, keyboard only, HiDPI and fractional scaling, high
+      contrast, Wayland and X11, GNOME and KDE Plasma.
+- [ ] **L10 Test mode and packaging:** `--demo` / `--screenshot <file>` with a view variable (as
+      `RECIPE_JOURNAL_VIEW` on Windows); Flatpak with `org.gnome.Platform` and `cargo-sources.json`, metainfo
+      screenshots, release step in `scripts/make-release.sh`.
+- [ ] **L11 Record the decision** here and in issue #3: does the GTK app replace the egui app on Linux?
+
 ### P2 · Sync with Nextcloud Cookbook
 - **Requirement:** Recipes stay in sync with the [Nextcloud Cookbook](https://apps.nextcloud.com/apps/cookbook)
   app, so the same recipes can be used in the browser via Nextcloud and in Recipe-Journal.
