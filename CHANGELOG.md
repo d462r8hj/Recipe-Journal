@@ -18,6 +18,10 @@
 First build for **Windows** (x64): the same egui desktop app as on Linux. Unzip and start
 `Recipe-Journal.exe`.
 
+### Installer
+- `Recipe-Journal-0.5.0.2-windows-x64.msi`: installs for all users into Program Files with a Start menu entry
+  and an entry under Installed apps; later versions upgrade it in place.
+
 ### Known limitations
 - No notification when a kitchen timer ends (Linux only so far)
 - No installer and no code signature; Windows SmartScreen warns on first start

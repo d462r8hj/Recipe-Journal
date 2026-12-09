@@ -56,6 +56,7 @@ Windows:
 ```powershell
 cargo run                                                                  # opens the desktop app
 powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 0.5.0-alpha.2   # ZIP in target\release-files\
+powershell -ExecutionPolicy Bypass -File scripts\make-msi.ps1 0.5.0.2           # MSI installer (needs WiX 5)
 ```
 
 Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. Linux needs no GTK; details and
