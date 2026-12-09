@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+### Added
+- **Native Windows app (WinUI 3)** in `windows/`, replacing the egui window on Windows: Mica window,
+  navigation pane with the recipe filters and categories, list / compact / grid view, recipe page with
+  scaling, timers and Windows notifications, cooking mode, editor, shopping lists, pantry, meal planner,
+  menus, import (files, folders, web pages, text, drag and drop) and export, settings in the Windows 11 style.
+  Windows shortcuts: Ctrl+N, Ctrl+F, Ctrl+E, Ctrl+S, Ctrl+I, Ctrl+O, F5, F11, Del, Esc, F1 (list of shortcuts).
+  German and English like the other apps. ZIP and MSI now ship this app (self-contained, no runtime needed).
+
 ### Fixed
 - **iPhone/iPad:** the welcome screen no longer runs off the screen (e.g. iPhone 15); “Use iCloud Drive”
   and “Choose Another Folder …” now open the system folder picker (they did nothing before), and

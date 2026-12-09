@@ -56,19 +56,20 @@ All commands are listed in `core/include/rezeptbuch.h`.
 - **Languages:** String Catalog (source German, English translated); app name “Recipe-Journal” in English,
   “Rezeptbuch” in German (InfoPlist.xcstrings). Extend the catalog in Xcode for more languages.
 
-## Windows: WinUI 3 (C#, Windows App SDK)
-See [BACKLOG.md](BACKLOG.md) for the open decision (extend egui vs. WinUI 3).
-1. `cargo build -p rezeptbuch-core --release` → `rezeptbuch_core.dll` (crate-type `cdylib` is set).
-2. New WinUI 3 project “RecipeJournal.Windows”, copy the DLL as content.
-3. Binding:
+## Windows: WinUI 3 (C#, Windows App SDK) – done
+The native Windows app lives in `windows/RecipeJournal` (see [windows/README.md](windows/README.md)).
+1. `windows\build.ps1` builds `rezeptbuch_core.dll` (crate-type `cdylib`, static CRT) and the WinUI project.
+2. The project copies the DLL, the String Catalog and `Strings\*.json` as content.
+3. Binding (`Core.cs`):
    ```csharp
    [DllImport("rezeptbuch_core", CallingConvention = CallingConvention.Cdecl)] static extern IntPtr rb_call(byte[] utf8Json);
    [DllImport("rezeptbuch_core", CallingConvention = CallingConvention.Cdecl)] static extern void rb_free(IntPtr s);
    // JSON via System.Text.Json; answer: Marshal.PtrToStringUTF8(ptr), then rb_free(ptr)
    ```
-4. Interface like macOS: `NavigationView` (main menu on the left) + `ListView` (filters) + content;
-   Mica/Acrylic as material, `CommandBar` for the toolbar. Default folder: OneDrive.
-5. The models in `apple/Sources/Rezeptbuch/Core.swift` show the JSON fields.
+4. Interface: `NavigationView` with the recipe filters nested under “Recipes”, list + recipe page
+   side by side, Mica, `CommandBar` toolbars, `ContentDialog`s, Windows 11 settings cards.
+   The welcome screen offers OneDrive when it is set up.
+5. The models in `apple/Sources/Rezeptbuch/Core.swift` show the JSON fields; `Models.cs` mirrors them.
 
 ## Linux: egui desktop app (Rust) – done
 Decided in [BACKLOG.md](BACKLOG.md): the egui window in `src/classic/` became the full Linux app.
@@ -127,4 +128,4 @@ from source), the Wayland/X11 and Vulkan/OpenGL libraries any desktop has. No GT
   (`groceries`, `pantry`, `meals`, `menus`, `share`, `settings`, `cook`, `edit`, `grid`),
   `REZEPTBUCH_SHOT_THEME=dark`, `REZEPTBUCH_SHOT_DEMO=0` for the saved cookbook.
 
-On Windows `cargo run` opens the same egui app; `scripts\make-release.ps1` packages it as a ZIP (early alpha, see CHANGELOG.md).
+On Windows `cargo run` still opens the egui app, but the released Windows app is the WinUI 3 app in `windows/`.

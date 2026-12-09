@@ -27,16 +27,21 @@
         <Component Id="RecipeJournalExe" Bitness="always64">
           <File Id="RecipeJournalExeFile" Source="$(SourceDir)\Recipe-Journal.exe" KeyPath="yes" />
         </Component>
-        <Component Id="LicenseMit" Bitness="always64">
-          <File Source="$(SourceDir)\LICENSE" />
-        </Component>
       </Directory>
     </StandardDirectory>
+
+    <!-- everything else the self-contained WinUI app needs (.NET, Windows App SDK, rezeptbuch_core.dll, texts) -->
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Files Include="$(SourceDir)\**">
+        <Exclude Files="$(SourceDir)\Recipe-Journal.exe" />
+        <Exclude Files="$(SourceDir)\license.rtf" />
+      </Files>
+    </ComponentGroup>
 
     <Feature Id="Main" Title="Recipe-Journal" Level="1">
       <ComponentRef Id="RecipeJournalExe" />
       <ComponentRef Id="StartMenuShortcut" />
-      <ComponentRef Id="LicenseMit" />
+      <ComponentGroupRef Id="AppFiles" />
     </Feature>
   </Package>
 </Wix>

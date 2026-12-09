@@ -8,17 +8,14 @@ $Root = (Resolve-Path "$PSScriptRoot\..").Path
 $Out = Join-Path $Root "target\release-files"
 $Stage = Join-Path $Out "msi-source"
 
-Push-Location $Root
-$env:RUSTFLAGS = "-C target-feature=+crt-static"   # runs without the VC++ runtime installed
-cargo build --release
-$code = $LASTEXITCODE
-$env:RUSTFLAGS = $null
-Pop-Location
-if ($code -ne 0) { throw "cargo build failed ($code)" }
+# the native WinUI 3 app (self-contained: needs neither .NET nor the Windows App SDK installed)
+& powershell -NoProfile -ExecutionPolicy Bypass -File "$Root\windows\build.ps1" -Publish
+if ($LASTEXITCODE -ne 0) { throw "windows\build.ps1 failed ($LASTEXITCODE)" }
+$Publish = Join-Path $Root "target\winui-publish\win-x64"
 
 Remove-Item -Recurse -Force $Stage -ErrorAction SilentlyContinue
 New-Item -ItemType Directory -Force $Stage | Out-Null
-Copy-Item "$Root\target\release\rezeptbuch.exe" "$Stage\Recipe-Journal.exe"
+Copy-Item "$Publish\*" $Stage -Recurse
 Copy-Item "$Root\LICENSE" $Stage
 
 # license text as RTF for the installer's license page
