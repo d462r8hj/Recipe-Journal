@@ -36,36 +36,45 @@ app in `windows/RecipeJournal` (PR #6, `windows/README.md`).
 Requirements (Arch): `sudo pacman -S rust gtk4 libadwaita pkgconf flatpak-builder`
 (Debian/Ubuntu: `libgtk-4-dev libadwaita-1-dev pkg-config`; Fedora: `gtk4-devel libadwaita-devel`).
 
-- [ ] **L0 Decide first:** the Linux build above deliberately uses egui because the Craft standard forbids
+- [x] **L0 Decide first:** the Linux build above deliberately uses egui because the Craft standard forbids
       linking LGPL code (GTK, libadwaita, Qt), see “Craft standard” below. Issue #3 proposes GTK 4 + libadwaita
       for a GNOME-native look. Check whether the Craft rule still matters for Recipe-Journal. If it does: keep
       egui and only do L9–L10 for the egui app (and close #3 with that reason). If not: continue with L1.
-- [ ] **L1 Skeleton:** new crate `linux/` (binary `recipe-journal-gtk`) on `rezeptbuch_core::call`, app id
+      **Decided:** the owner's goal for all projects is GTK 4 / libadwaita on Linux, egui at most as a bridge,
+      so the Craft rule no longer applies here.
+- [x] **L1 Skeleton:** new crate `linux/` (binary `recipe-journal-gtk`) on `rezeptbuch_core::call`, app id
       `app.recipejournal.RecipeJournal` (as the existing `.desktop`/metainfo), `AdwApplicationWindow` with
       `AdwToolbarView` + `AdwHeaderBar`, `AdwToastOverlay`, onboarding as `AdwStatusPage`/`AdwCarousel`.
-- [ ] **L2 Recipes:** `AdwNavigationSplitView` (sidebar: recipes with filters and categories, groceries,
+- [x] **L2 Recipes:** `AdwNavigationSplitView` (sidebar: recipes with filters and categories, groceries,
       pantry, meal plan, menus, share); recipe list as `GtkListView` / `GtkGridView` with search, recipe page
       beside it, one pane on narrow windows (`AdwBreakpoint`).
-- [ ] **L3 Editor and cooking:** editor as `AdwDialog` or a pushed `AdwNavigationPage` (photo via portal),
+- [x] **L3 Editor and cooking:** editor as `AdwDialog` or a pushed `AdwNavigationPage` (photo via portal),
       cooking mode full screen with large steps and timers; timers as `GNotification` through the desktop.
-- [ ] **L4 Other pages:** groceries, pantry, meal plan (with recipe picker), menus, share / web import
+- [x] **L4 Other pages:** groceries, pantry, meal plan (with recipe picker), menus, share / web import
       (“paste URL”, `parse_web` / `parse_text`), export of all recipes.
-- [ ] **L5 Files and folders:** `GtkFileDialog` (portals) for choosing the cookbook folder, import and export;
+- [x] **L5 Files and folders:** `GtkFileDialog` (portals) for choosing the cookbook folder, import and export;
       drag and drop of `.paprikarecipes`, `.cook`, `.json`; reload on changes from Nextcloud/Syncthing.
-- [ ] **L6 GNOME shortcuts:** Ctrl+N new recipe, Ctrl+F search, Ctrl+E edit, Ctrl+O cookbook, Ctrl+I import,
+- [x] **L6 GNOME shortcuts:** Ctrl+N new recipe, Ctrl+F search, Ctrl+E edit, Ctrl+O cookbook, Ctrl+I import,
       F5 reload, F11 cooking mode, Ctrl+Z / Ctrl+Shift+Z, Ctrl+W, Ctrl+Q, Ctrl+, preferences, F10 primary menu,
       Ctrl+? shortcuts dialog.
-- [ ] **L7 Texts:** German keys; English from `apple/Sources/Rezeptbuch/Localizable.xcstrings` plus
+- [x] **L7 Texts:** German keys; English from `apple/Sources/Rezeptbuch/Localizable.xcstrings` plus
       `windows/RecipeJournal/Strings/desktop.json` (shared desktop texts) and a `linux.json` for Linux-only texts;
       a check like `windows/tools/check-strings.py`.
-- [ ] **L8 Preferences:** `AdwPreferencesDialog` (language, view, cookbook folder); colour scheme and accent
+- [x] **L8 Preferences:** `AdwPreferencesDialog` (language, view, cookbook folder); colour scheme and accent
       from the desktop (`AdwStyleManager`).
 - [ ] **L9 Accessibility and display:** Orca walk-through, keyboard only, HiDPI and fractional scaling, high
       contrast, Wayland and X11, GNOME and KDE Plasma.
-- [ ] **L10 Test mode and packaging:** `--demo` / `--screenshot <file>` with a view variable (as
+- [ ] **L10 Test mode and packaging:** (test mode done; Flatpak still builds the egui app) `--demo` / `--screenshot <file>` with a view variable (as
       `RECIPE_JOURNAL_VIEW` on Windows); Flatpak with `org.gnome.Platform` and `cargo-sources.json`, metainfo
       screenshots, release step in `scripts/make-release.sh`.
-- [ ] **L11 Record the decision** here and in issue #3: does the GTK app replace the egui app on Linux?
+- [x] **L11 Record the decision** here and in issue #3: does the GTK app replace the egui app on Linux?
+      **Yes**, once L9 and the Flatpak part of L10 are done; until then both exist (`cargo run` = egui,
+      `cargo run -p recipe-journal-gtk` = GTK). Still to do: note the decision in issue #3.
+      State of the GTK app: all pages, editor, cooking mode, timers, file dialogs, drag and drop, reload,
+      shortcuts and `--demo` / `--screenshot` with `REZEPTBUCH_SHOT_VIEW` work (checked on the Steam Deck,
+      GTK 4.14 / libadwaita 1.5). Deviations from the plan: lists use `GtkListBox`, preferences are a page
+      instead of an `AdwPreferencesDialog`, and Linux-only texts live in `src/classic/i18n.rs` (shared with
+      the egui app; the test `texts_are_translated` checks them) instead of a `linux.json`.
 
 ### P2 · Sync with Nextcloud Cookbook
 - **Requirement:** Recipes stay in sync with the [Nextcloud Cookbook](https://apps.nextcloud.com/apps/cookbook)

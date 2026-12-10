@@ -46,7 +46,8 @@ scripts/publish-release.sh 0.4.0-alpha.1   # GitHub pre-release with those files
 Linux (GNOME, KDE; Wayland and X11):
 
 ```sh
-cargo run                         # opens the desktop app
+cargo run                         # opens the desktop app (egui)
+cargo run -p recipe-journal-gtk   # GTK 4 / libadwaita app in linux/ (replaces egui later; needs GTK 4.14+, libadwaita 1.5+)
 scripts/install-linux.sh          # menu entry, icon and file types in ~/.local
 scripts/build-flatpak.sh          # Flatpak bundle in target/release-files/
 ```
@@ -59,7 +60,7 @@ powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 0.6.0-alpha.1 
 powershell -ExecutionPolicy Bypass -File scripts\make-msi.ps1 0.6.0.1             # MSI installer (needs WiX 5)
 ```
 
-Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. Linux needs no GTK; details and
+Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. The egui app needs no GTK; details and
 Windows in [PORTING.md](PORTING.md) and [BACKLOG.md](BACKLOG.md).
 
 ## License

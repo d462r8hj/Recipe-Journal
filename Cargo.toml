@@ -1,5 +1,7 @@
 [workspace]
-members = [".", "core"]
+members = [".", "core", "linux"]
+# `cargo build` in this folder builds only the root package; the GTK app (linux/)
+# needs GTK 4 / libadwaita: `cargo build -p recipe-journal-gtk` on Linux.
 resolver = "2"
 
 [package]
