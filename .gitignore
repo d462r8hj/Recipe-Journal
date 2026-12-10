@@ -18,3 +18,7 @@ xcuserdata/
 # never commit secrets
 .env
 *.pem
+
+# Windows app build output
+/windows/RecipeJournal/bin/
+/windows/RecipeJournal/obj/

@@ -51,12 +51,12 @@ scripts/install-linux.sh          # menu entry, icon and file types in ~/.local
 scripts/build-flatpak.sh          # Flatpak bundle in target/release-files/
 ```
 
-Windows:
+Windows (native WinUI 3 app in `windows/`, needs the .NET 8 SDK):
 
 ```powershell
-cargo run                                                                  # opens the desktop app
-powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 0.5.0-alpha.2   # ZIP in target\release-files\
-powershell -ExecutionPolicy Bypass -File scripts\make-msi.ps1 0.5.0.2           # MSI installer (needs WiX 5)
+powershell -ExecutionPolicy Bypass -File windows\build.ps1                         # core DLL + WinUI app
+powershell -ExecutionPolicy Bypass -File scripts\make-release.ps1 0.6.0-alpha.1   # ZIP in target\release-files\
+powershell -ExecutionPolicy Bypass -File scripts\make-msi.ps1 0.6.0.1             # MSI installer (needs WiX 5)
 ```
 
 Requirements: Rust (1.95+), Xcode 26 or newer for macOS/iOS 26+. Linux needs no GTK; details and

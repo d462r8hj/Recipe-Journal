@@ -583,6 +583,10 @@ pub struct Config {
 }
 
 fn config_path() -> PathBuf {
+    // tests (and portable setups) can point the config somewhere else on every system
+    if let Some(dir) = std::env::var_os("REZEPTBUCH_CONFIG_DIR").filter(|d| !d.is_empty()) {
+        return PathBuf::from(dir).join("config.json");
+    }
     if cfg!(target_os = "macos") {
         home().join("Library/Application Support/Rezeptbuch/config.json")
     } else if cfg!(target_os = "windows") {
